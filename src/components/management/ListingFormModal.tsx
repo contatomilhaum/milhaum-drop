@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   MAX_LISTING_IMAGES,
   type PublicCatalogListingDto,
@@ -187,6 +187,38 @@ export function ListingFormModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Mantém variações atualizadas caso a lista de produtos seja recarregada ao abrir o modal
+  useEffect(() => {
+    if (isKit || !singleProduct) return;
+    const fresh = productsById.get(singleProduct.id);
+    if (!fresh) return;
+    if (
+      fresh.updatedAt !== singleProduct.updatedAt ||
+      fresh.variants.length !== singleProduct.variants.length
+    ) {
+      setSingleProduct(fresh);
+      const existingByVarId = new Map(
+        variationOffers.map((vo) => [vo.variantId, vo])
+      );
+      setVariationOffers(
+        fresh.variants.map((v) => {
+          const prevVo = existingByVarId.get(v.id);
+          return (
+            prevVo ?? {
+              variantId: v.id,
+              variantSku: v.variantSku,
+              label: v.label,
+              effectiveCost: v.effectiveCostPrice + v.effectiveExtraCost,
+              selected: !listing,
+              salePrice: salePrice || "",
+              stockQuantity: stockQuantity || "0",
+            }
+          );
+        })
+      );
+    }
+  }, [productsById, isKit, singleProduct, variationOffers, listing, salePrice, stockQuantity]);
+
   const hasSingleProductWithVariants =
     !isKit && singleProduct !== null && singleProduct.variants.length > 0;
   const isSingleProductInheritance = !isKit && singleProduct !== null;
@@ -358,47 +390,17 @@ export function ListingFormModal({
     ]);
   }
 
-  function handleSwitchToKitMode() {
-    if (isKit) return;
-    const seed: KitItemDraft[] = [];
-    if (singleProduct) {
-      if (singleProduct.variants.length > 0) {
-        const chosen = variationOffers.filter((v) => v.selected);
-        if (chosen.length > 0) {
-          for (const sv of chosen) {
-            seed.push({
-              localKey: `kit-${Date.now()}-${Math.random()}`,
-              product: singleProduct,
-              productVariantId: sv.variantId,
-              quantity: 1,
-            });
-          }
-        } else {
-          seed.push({
-            localKey: `kit-${Date.now()}-${Math.random()}`,
-            product: singleProduct,
-            productVariantId: singleProduct.variants[0].id,
-            quantity: 1,
-          });
-        }
-      } else {
-        seed.push({
-          localKey: `kit-${Date.now()}-${Math.random()}`,
-          product: singleProduct,
-          productVariantId: null,
-          quantity: 1,
-        });
-      }
-    }
-    setIsKit(true);
-    setSingleProduct(null);
-    setVariationOffers([]);
-    setKitItems(seed);
-    setSyncSingleProductAttributes(false);
-  }
-
   function handleRemoveKitItem(localKey: string) {
     setKitItems((prev) => prev.filter((item) => item.localKey !== localKey));
+  }
+
+  const allVariationsSelected =
+    variationOffers.length > 0 && variationOffers.every((v) => v.selected);
+
+  function handleToggleAllVariations(checked: boolean) {
+    setVariationOffers((prev) =>
+      prev.map((v) => ({ ...v, selected: checked }))
+    );
   }
 
   function handleApplyBulkToVariations() {
@@ -645,15 +647,6 @@ export function ListingFormModal({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {!isKit && (
-                  <button
-                    type="button"
-                    onClick={handleSwitchToKitMode}
-                    className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    Modo Kit / Combo
-                  </button>
-                )}
                 <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-semibold">
                   <button
                     type="button"
@@ -770,9 +763,25 @@ export function ListingFormModal({
                 {variationOffers.length > 0 && (
                   <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-semibold text-slate-800">
-                        Variações incluídas neste anúncio (preço de venda e estoque por variação)
-                      </p>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <p className="text-xs font-semibold text-slate-800">
+                          Variações incluídas neste anúncio
+                        </p>
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                          <input
+                            type="checkbox"
+                            checked={allVariationsSelected}
+                            onChange={(e) =>
+                              handleToggleAllVariations(e.target.checked)
+                            }
+                          />
+                          <span>
+                            {allVariationsSelected
+                              ? "Desmarcar todas"
+                              : "Selecionar todas"}
+                          </span>
+                        </label>
+                      </div>
                       <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         <input
                           type="number"

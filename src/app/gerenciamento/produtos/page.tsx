@@ -3,6 +3,8 @@ import { ProductsManagementClient } from "@/components/management/ProductsManage
 import { requireShellSession } from "@/lib/auth/load-shell-context";
 import { createManagementModule } from "@/modules/management";
 
+export const dynamic = "force-dynamic";
+
 export default async function GerenciamentoProdutosPage() {
   const { publicUser, reauthRequiredCount } = await requireShellSession();
   const { productService } = createManagementModule();

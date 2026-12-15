@@ -112,6 +112,7 @@ export function ProductFormModal({
   );
 
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [axesDirty, setAxesDirty] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -159,23 +160,14 @@ export function ProductFormModal({
       .filter((a) => a.name.length > 0 && a.values.length > 0);
   }
 
-  function handleGenerateVariants() {
-    setErrorMsg(null);
-    const axes = parseAxes();
-    if (axes.length === 0) {
-      setErrorMsg(
-        "Adicione pelo menos um tipo de variação (ex.: Cor) e seus valores separados por vírgula (ex.: Preto, Branco)."
-      );
-      return;
-    }
-
+  function buildMergedVariants(axes: VariationAttributeDefinition[]): VariantDraft[] {
     const combos = cartesianCombinations(axes);
     const existingBySig = new Map(
       variants.map((v) => [comboSignature(v.attributes), v])
     );
     const baseSku = internalSku.trim() || "SKU";
 
-    const nextVariants: VariantDraft[] = combos.map((attrs, idx) => {
+    return combos.map((attrs, idx) => {
       const sig = comboSignature(attrs);
       const existing = existingBySig.get(sig);
       if (existing) {
@@ -196,11 +188,24 @@ export function ProductFormModal({
         imageUrl: "",
       };
     });
+  }
 
-    setVariants(nextVariants);
+  function handleGenerateVariants() {
+    setErrorMsg(null);
+    const axes = parseAxes();
+    if (axes.length === 0) {
+      setErrorMsg(
+        "Adicione pelo menos um tipo de variação (ex.: Cor) e seus valores separados por vírgula (ex.: Preto, Branco)."
+      );
+      return;
+    }
+
+    setVariants(buildMergedVariants(axes));
+    setAxesDirty(false);
   }
 
   function handleAddAxis() {
+    setAxesDirty(true);
     setAttributeDrafts((prev) => [
       ...prev,
       {
@@ -212,6 +217,7 @@ export function ProductFormModal({
   }
 
   function handleRemoveAxis(localKey: string) {
+    setAxesDirty(true);
     setAttributeDrafts((prev) => prev.filter((a) => a.localKey !== localKey));
   }
 
@@ -223,6 +229,12 @@ export function ProductFormModal({
 
     try {
       const variationAttributes = parseAxes();
+      const effectiveVariants =
+        variationAttributes.length > 0 &&
+        (variants.length === 0 || axesDirty)
+          ? buildMergedVariants(variationAttributes)
+          : variants;
+
       const payload = {
         internalSku: internalSku.trim(),
         title: title.trim(),
@@ -236,7 +248,7 @@ export function ProductFormModal({
         widthCm: widthCm.trim() || null,
         lengthCm: lengthCm.trim() || null,
         variationAttributes,
-        variants: variants.map((v) => ({
+        variants: effectiveVariants.map((v) => ({
           ...(v.id ? { id: v.id } : {}),
           variantSku: v.variantSku.trim(),
           label: v.label.trim() || Object.values(v.attributes).join(" / "),
@@ -247,7 +259,7 @@ export function ProductFormModal({
           extraCost: v.extraCost.trim()
             ? v.extraCost.trim().replace(",", ".")
             : null,
-          imageUrl: v.imageUrl.trim() || null,
+          imageUrl: null,
         })),
       };
 
@@ -429,7 +441,7 @@ export function ProductFormModal({
                   Variações / Opções do Produto (opcional)
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Adicione eixos como Cor, Tamanho ou Voltagem para gerar combinações com SKU, custo e imagem própria.
+                  Adicione eixos como Cor, Tamanho ou Voltagem para gerar combinações com SKU e custos próprios.
                 </p>
               </div>
               <button
@@ -451,30 +463,32 @@ export function ProductFormModal({
                     <input
                       type="text"
                       value={axis.name}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setAxesDirty(true);
                         setAttributeDrafts((prev) =>
                           prev.map((a) =>
                             a.localKey === axis.localKey
                               ? { ...a, name: e.target.value }
                               : a
                           )
-                        )
-                      }
+                        );
+                      }}
                       placeholder="Ex.: Cor"
                       className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:col-span-4"
                     />
                     <input
                       type="text"
                       value={axis.valuesText}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setAxesDirty(true);
                         setAttributeDrafts((prev) =>
                           prev.map((a) =>
                             a.localKey === axis.localKey
                               ? { ...a, valuesText: e.target.value }
                               : a
                           )
-                        )
-                      }
+                        );
+                      }}
                       placeholder="Valores separados por vírgula (ex.: Preto, Branco)"
                       className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:col-span-7"
                     />
@@ -529,7 +543,7 @@ export function ProductFormModal({
                       </button>
                     </div>
 
-                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-4">
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <div>
                         <label className="block text-[11px] text-slate-600">
                           SKU da variação *
@@ -593,44 +607,6 @@ export function ProductFormModal({
                           }
                           className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
                         />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] text-slate-600">
-                          Imagem (URL ou upload)
-                        </label>
-                        <div className="mt-0.5 flex gap-1">
-                          <input
-                            type="text"
-                            value={v.imageUrl}
-                            placeholder="https://..."
-                            onChange={(e) =>
-                              setVariants((prev) =>
-                                prev.map((item) =>
-                                  item.localKey === v.localKey
-                                    ? { ...item, imageUrl: e.target.value }
-                                    : item
-                                )
-                              )
-                            }
-                            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
-                          />
-                          <label className="inline-flex shrink-0 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">
-                            {uploadingKey === v.localKey ? "..." : "Up"}
-                            <input
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              className="hidden"
-                              disabled={Boolean(uploadingKey) || isSubmitting}
-                              onChange={(e) => {
-                                void uploadImageFile(
-                                  e.target.files?.[0],
-                                  v.localKey
-                                );
-                                e.target.value = "";
-                              }}
-                            />
-                          </label>
-                        </div>
                       </div>
                     </div>
                   </div>

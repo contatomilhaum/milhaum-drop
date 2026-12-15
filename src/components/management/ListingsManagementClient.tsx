@@ -45,6 +45,8 @@ export function ListingsManagementClient({
   availableProducts,
 }: ListingsManagementClientProps) {
   const [data, setData] = useState(initialListings);
+  const [productsList, setProductsList] =
+    useState<PublicInternalProductDto[]>(availableProducts);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [pageSize, setPageSize] = useState<10 | 25 | 50>(
@@ -180,6 +182,27 @@ export function ListingsManagementClient({
     }
   }
 
+  async function refreshAvailableProducts() {
+    try {
+      const res = await fetch("/api/management/products?page=1&pageSize=50", {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const body = (await res.json()) as PaginatedResult<PublicInternalProductDto>;
+      if (Array.isArray(body.items)) {
+        setProductsList(body.items);
+      }
+    } catch {
+      // Mantém lista atual caso offline
+    }
+  }
+
+  function handleOpenFormModal(targetListing: PublicCatalogListingDto | null) {
+    setEditingListing(targetListing);
+    setShowFormModal(true);
+    void refreshAvailableProducts();
+  }
+
   function handleSaved(saved: PublicCatalogListingDto, isEdit: boolean) {
     setShowFormModal(false);
     setEditingListing(null);
@@ -209,10 +232,7 @@ export function ListingsManagementClient({
 
         <button
           type="button"
-          onClick={() => {
-            setEditingListing(null);
-            setShowFormModal(true);
-          }}
+          onClick={() => handleOpenFormModal(null)}
           className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
         >
           + Novo Anúncio
@@ -306,12 +326,12 @@ export function ListingsManagementClient({
               Nenhum anúncio cadastrado ainda
             </p>
             <p className="mt-1 text-sm text-slate-500">
-              {availableProducts.length === 0
+              {productsList.length === 0
                 ? "Comece cadastrando seus produtos na Etapa 1 para depois montar seus anúncios."
                 : "Selecione 1 produto (herança automática) ou múltiplos produtos (kit) para criar seu primeiro anúncio."}
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {availableProducts.length === 0 ? (
+              {productsList.length === 0 ? (
                 <Link
                   href="/gerenciamento/produtos"
                   className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
@@ -321,10 +341,7 @@ export function ListingsManagementClient({
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    setEditingListing(null);
-                    setShowFormModal(true);
-                  }}
+                  onClick={() => handleOpenFormModal(null)}
                   className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
                 >
                   + Novo Anúncio
@@ -437,10 +454,7 @@ export function ListingsManagementClient({
                             <button
                               type="button"
                               disabled={isBusy}
-                              onClick={() => {
-                                setEditingListing(item);
-                                setShowFormModal(true);
-                              }}
+                              onClick={() => handleOpenFormModal(item)}
                               className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
                             >
                               Editar
@@ -518,10 +532,7 @@ export function ListingsManagementClient({
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => {
-                          setEditingListing(item);
-                          setShowFormModal(true);
-                        }}
+                        onClick={() => handleOpenFormModal(item)}
                         className="rounded-lg border border-slate-300 px-2.5 py-1 font-medium text-slate-700"
                       >
                         Editar
@@ -571,7 +582,7 @@ export function ListingsManagementClient({
       {showFormModal && (
         <ListingFormModal
           listing={editingListing}
-          availableProducts={availableProducts}
+          availableProducts={productsList}
           onClose={() => {
             setShowFormModal(false);
             setEditingListing(null);

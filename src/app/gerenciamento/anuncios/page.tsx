@@ -3,6 +3,8 @@ import { ListingsManagementClient } from "@/components/management/ListingsManage
 import { requireShellSession } from "@/lib/auth/load-shell-context";
 import { createManagementModule } from "@/modules/management";
 
+export const dynamic = "force-dynamic";
+
 export default async function GerenciamentoAnunciosPage() {
   const { publicUser, reauthRequiredCount } = await requireShellSession();
   const { listingService, productService } = createManagementModule();
