@@ -121,7 +121,7 @@
 
 ## 8. Design e Interface
 
-**Componentes afetados:** Páginas `Dropshipping > Catálogo de Fabricantes`, `Dropshipping > Meus Anúncios` e `Dropshipping > Meus Pedidos ao Fabricante`, além dos modais `RemoverAnuncio`, `CompletarPerfil` e `CriarPedido`.
+**Componentes afetados:** Entrada `Dropshipping` (`/dropshipping`) no menu lateral (organizando `Catálogo de Fabricantes`, `Meus Anúncios` e `Meus Pedidos ao Fabricante`), além dos modais `RemoverAnuncio`, `CompletarPerfil` e `CriarPedido`.
 
 **Comportamento esperado:**
 Em `"Meus Anúncios"`, cada card exibe imagem, título, preço de custo, indicador de estoque agregado, link para detalhes do produto, botão toggle `"Ver variações"` (que expande/recolhe a tabela de variantes), botão `"Remover"` e botão `"Criar Pedido"` (além de `"Publicar nos Marketplaces"`). Durante operações assíncronas, os botões exibem `"Aguarde..."` e ficam desabilitados.

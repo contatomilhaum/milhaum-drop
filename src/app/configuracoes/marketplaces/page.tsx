@@ -1,37 +1,17 @@
-import { AppShell } from "@/components/auth/AppShell";
-import { MarketplaceSettingsClient } from "@/components/marketplaces/MarketplaceSettingsClient";
-import { requirePageSession } from "@/lib/auth/require-session";
-import { toPublicUserDto } from "@/modules/auth/profile.service";
-import { createMarketplacesModule } from "@/modules/marketplaces";
+import { redirect } from "next/navigation";
 
-export default async function MarketplacesSettingsPage({
+export default async function LegacyMarketplacesRedirectPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    oauth?: string;
-    channel?: string;
-    code?: string;
-    reconnected?: string;
-  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { user } = await requirePageSession();
   const params = await searchParams;
-  const { connectionService } = createMarketplacesModule();
-  const overview = await connectionService.getOverview(
-    user.id,
-    user.accessTier,
-    true
-  );
-
-  return (
-    <AppShell
-      user={toPublicUserDto(user)}
-      reauthRequiredCount={overview.reauthRequiredCount}
-    >
-      <MarketplaceSettingsClient
-        initialOverview={overview}
-        oauthFeedback={params}
-      />
-    </AppShell>
-  );
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === "string") {
+      query.set(key, value);
+    }
+  }
+  const suffix = query.toString();
+  redirect(suffix ? `/configuracoes/integracoes?${suffix}` : "/configuracoes/integracoes");
 }

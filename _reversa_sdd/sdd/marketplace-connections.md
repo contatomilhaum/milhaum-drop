@@ -64,7 +64,7 @@
 2. 🟡 Não possui visão consolidada das lojas em um único painel.
 
 **Jornada futura (com a feature):**
-1. 🟡 Arthur acessa `Configurações > Contas e Marketplaces` e clica em "Conectar" no canal desejado.
+1. 🟡 Arthur acessa `Configurações > Integrações` e clica em "Conectar" no canal desejado.
 2. 🟡 Autoriza o aplicativo do **milhaum** na tela oficial do marketplace e retorna automaticamente para o sistema com a conta marcada como `Ativa`.
 3. 🟡 Passa a ver essa conta disponível nos filtros globais e nos fluxos de publicação/importação de anúncios sem precisar reconectar a cada produto.
 
@@ -85,7 +85,7 @@
 
 ### 6.2 Fluxo Principal (Happy Path)
 
-1. O usuário acessa `Configurações > Marketplaces` e visualiza os cards dos canais suportados (Mercado Livre, Shopee, TikTok Shop) e a lista de contas já conectadas.
+1. O usuário acessa `Configurações > Integrações` e visualiza os cards dos canais suportados (Mercado Livre, Shopee, TikTok Shop) e a lista de contas já conectadas.
 2. O usuário clica em "Conectar nova conta" no marketplace escolhido.
 3. O sistema gera um `state` temporário (validade de 10 minutos) associado ao `user_id` e redireciona o usuário para a página de autorização oficial do marketplace.
 4. O usuário faz login no marketplace e aprova as permissões solicitadas.
@@ -114,7 +114,7 @@
 
 ## 8. Design e Interface
 
-**Componentes afetados:** Tela `Configurações > Marketplaces` (cards por canal + tabela/cards de contas conectadas), banner global de aviso quando houver conta com status `Requer Reconexão` e seletores globais de `Marketplace` e `Conta` no topo dos módulos Vendas, Analítico e Gerenciamento.
+**Componentes afetados:** Tela `Configurações > Integrações` (cards por canal + tabela/cards de contas conectadas), banner global de aviso quando houver conta com status `Requer Reconexão` e seletores globais de `Marketplace` e `Conta` no topo dos módulos Vendas, Analítico e Gerenciamento.
 
 **Comportamento esperado:**
 Em desktop e celular (PWA), o usuário vê botões claros com o logotipo do canal (Mercado Livre, Shopee, TikTok Shop), badge de status (`Ativa`, `Sincronizando`, `Requer Reconexão`, `Desconectada`), data da última sincronização e ações de editar apelido, forçar sincronização ou desconectar.
@@ -177,7 +177,7 @@ OAuthState {
 
 | Cenário | Trigger | Comportamento esperado |
 |---|---|---|
-| EC-01: Usuário nega autorização na tela do marketplace | Callback retorna `error=access_denied` ou sem `code` | O sistema redireciona para `Configurações > Marketplaces` sem criar registro e exibe aviso: "Autorização cancelada no marketplace. Nenhuma conta foi conectada." |
+| EC-01: Usuário nega autorização na tela do marketplace | Callback retorna `error=access_denied` ou sem `code` | O sistema redireciona para `Configurações > Integrações` sem criar registro e exibe aviso: "Autorização cancelada no marketplace. Nenhuma conta foi conectada." |
 | EC-02: State OAuth expirado ou inválido | Callback recebido após 10 minutos ou com `state` adulterado | O sistema rejeita o callback (HTTP 400), registra tentativa e orienta o usuário a reiniciar a conexão. |
 | EC-03: Conta de marketplace já conectada pelo mesmo ou outro usuário | Callback retorna `external_seller_id` já existente em `ACTIVE` | Se for do mesmo usuário, atualiza tokens sem duplicar conta; se estiver ativa em outro `user_id`, bloqueia com erro claro orientando suporte/desconexão prévia. |
 | EC-04: Timeout ou indisponibilidade da API do marketplace durante troca de token | API externa retorna HTTP 5xx ou timeout > 10s | O sistema aplica até 2 retries para erros transitórios; persistindo a falha, exibe mensagem de indisponibilidade temporária do canal sem corromper dados existentes. |

@@ -117,7 +117,7 @@
 
 ## 8. Design e Interface
 
-**Componentes afetados:** Menu lateral (com `Dashboard` e submenu expansível `Analítico`: `Resumo`, `Produtos Internos`, `Vendas Por Anúncios`), barra de filtros (`Período`, `Loja`, `Conta`, botão olho), `KpiSummaryCards`, `RevenueSummaryChart`, `ProductAnalyticsTable`, `ListingPerformanceTable` e `MonthlyChannelSummary`.
+**Componentes afetados:** Entrada principal `Analítico` (`/analitico`) no menu lateral (organizando as visões `Dashboard`, `Resumo`, `Produtos Internos` e `Vendas Por Anúncios`), barra de filtros (`Período`, `Loja`, `Conta`, botão olho), `KpiSummaryCards`, `RevenueSummaryChart`, `ProductAnalyticsTable`, `ListingPerformanceTable` e `MonthlyChannelSummary`.
 
 **Comportamento esperado:**
 Visual limpo e fiel às referências do Gestor Seller: cards brancos com borda colorida sutil (roxo Faturamento, azul Líquido, verde Lucro Bruto, verde-água Margem), gráfico de área suave com três séries empilhadas/sobrepostas e controles de zoom/reset, e badges coloridos de margem nas tabelas.

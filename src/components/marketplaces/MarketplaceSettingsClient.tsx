@@ -296,7 +296,7 @@ export function MarketplaceSettingsClient({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Configurações · Marketplaces
+            Configurações · Integrações
           </h1>
           <p className="text-sm text-slate-600">
             Conecte múltiplas contas de Mercado Livre, Shopee e TikTok Shop no

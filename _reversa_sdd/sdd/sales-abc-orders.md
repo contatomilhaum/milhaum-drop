@@ -118,7 +118,7 @@
 
 ## 8. Design e Interface
 
-**Componentes afetados:** Páginas `Vendas`, `Curva ABC`, componente `OrderCard` (colapsado e expandido), modal/inline `AdicionarCustoEventual` e barra global de filtros (`Período`, `Loja/Marketplace`, `Conta`, `Filtros Avançados`).
+**Componentes afetados:** Páginas `Vendas` (`/vendas`), subcategoria `Vendas > Curva ABC` (`/vendas/curva-abc`), componente `OrderCard` (colapsado e expandido), modal/inline `AdicionarCustoEventual` e barra global de filtros (`Período`, `Loja/Marketplace`, `Conta`, `Filtros Avançados`).
 
 **Comportamento esperado:**
 Cards brancos com bordas suaves, barra superior do card mostrando status (bolinha colorida), data/hora, modalidade logística (ícone caminhão) e ícone + nome da conta do marketplace à direita. Tabela limpa do(s) item(ns) com badge de margem colorida (verde/amarelo/vermelho) e seta de expansão centralizada no rodapé do card. Na `Curva ABC`, os 4 cards superiores possuem bordas coloridas distintas (verde A, azul B, laranja C, cinza Z) e a tabela abaixo permite ordenação por colunas.

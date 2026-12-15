@@ -118,7 +118,7 @@
 
 ## 8. Design e Interface
 
-**Componentes afetados:** Telas `/login`, `/cadastro`, `/recuperar-senha`, componente de cabeçalho/avatar do usuário (canto inferior esquerdo do menu lateral conforme referência), tela `/perfil` e modal reutilizável `CompletarPerfil`.
+**Componentes afetados:** Telas `/login`, `/cadastro`, `/recuperar-senha`, componente de cabeçalho/avatar do usuário (canto inferior esquerdo do menu lateral conforme referência), tela `Configurações > Meu Perfil` (`/perfil`) e modal reutilizável `CompletarPerfil`.
 
 **Comportamento esperado:**
 O usuário alterna entre Login e Cadastro em uma única interface limpa, com destaque igual para "Continuar com Google" e formulário de e-mail/senha. Durante requisições de autenticação ou salvamento de perfil, o botão de envio entra em estado de carregamento e fica desabilitado para evitar duplo clique.

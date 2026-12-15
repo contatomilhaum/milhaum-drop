@@ -85,7 +85,7 @@
 
 ### 6.2 Fluxo Principal (Happy Path)
 
-1. O usuário acessa `Gerenciamento > Produtos Internos` e clica em `+ Novo Produto` (ou seleciona um produto importado do módulo Dropshipping).
+1. O usuário acessa `Gerenciamento > Produtos` (`/gerenciamento/produtos`) e clica em `+ Novo Produto` (ou seleciona um produto importado do módulo Dropshipping).
 2. O usuário preenche SKU interno, título, imagem, preço de custo e custo extra e salva o produto interno.
 3. O usuário clica em "Publicar anúncio" (ou no ícone de associar anúncios para anúncios preexistentes).
 4. Na publicação unificada, o usuário seleciona as contas conectadas desejadas (Mercado Livre, Shopee, TikTok Shop), informa preço de venda/estoque e confirma a publicação em 1 clique.
@@ -118,7 +118,7 @@
 
 ## 8. Design e Interface
 
-**Componentes afetados:** Páginas `Gerenciamento > Produtos Internos`, `Gerenciamento > Associações por Canal`, formulário de produto/publicação unificada, modal `Associar anúncios` e modal `Importar por planilha`.
+**Componentes afetados:** Páginas `Gerenciamento > Produtos` (`/gerenciamento/produtos`), `Gerenciamento > Anúncios` (`/gerenciamento/anuncios`), formulário de produto/publicação unificada, modal `Associar anúncios` e modal `Importar por planilha`.
 
 **Comportamento esperado:**
 Segue o padrão visual de referência do Gestor Seller: barra superior com campo `Pesquisar...`, seletor `10 itens por página`, botões verdes `+ Importar por planilha` e `+ Novo Produto`, tabela limpa com badges dos marketplaces coloridos quando associados (e apagados/opacos quando não associados) e três botões de ação à direita (associar, editar, excluir). No celular (PWA), o modal de duas colunas empilha em abas ("Não Associados" / "Associados") para caber confortavelmente em 360px.

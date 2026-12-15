@@ -117,10 +117,10 @@ export function DashboardHomeClient({
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
-              href="/configuracoes/marketplaces"
+              href="/configuracoes/integracoes"
               className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
             >
-              Gerenciar lojas
+              Gerenciar integrações
             </Link>
             {profile.accessTier === "DEMO" ? (
               <button

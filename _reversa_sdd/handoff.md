@@ -33,6 +33,18 @@
    - `sales-abc-orders` (Módulo Vendas): Listagem multicanal de pedidos, detalhamento financeiro item a item, `+ Adicionar custo eventual` e **Curva ABC** (A, B, C, Z).
    - `analytics-dashboard` (Módulo Analítico): Dashboard (4 KPIs, botão de privacidade/olho e gráfico "Resumo de Receitas"), Desempenho por Anúncio (30/60/90/120 dias), Produtos Internos analíticos (com exportação) e Resumo comparativo mensal por marketplace.
 5. **Não-objetivos (Fora do MVP):** Módulo Financeiro completo (contas a pagar/receber), Módulo de Ads/MPA, Emissor de NF-e, Amazon e outros canais fora de Mercado Livre/Shopee/TikTok Shop, e apps nativos nas lojas.
+6. **Arquitetura de Navegação e Menu Lateral (`AppShell`, atualizada em 2026-12-15):**
+   - **Painel** (`/`)
+   - **Vendas** (`/vendas`) — listagem de todas as vendas com filtros
+     - **Curva ABC** (`/vendas/curva-abc`) — subcategoria de Vendas
+   - **Analítico** (`/analitico`)
+   - **Gerenciamento** (categoria pai)
+     - **Produtos** (`/gerenciamento/produtos`) — subcategoria de Gerenciamento
+     - **Anúncios** (`/gerenciamento/anuncios`) — subcategoria de Gerenciamento
+   - **Dropshipping** (`/dropshipping`)
+   - **Configurações** (categoria pai)
+     - **Meu Perfil** (`/perfil`) — subcategoria de Configurações
+     - **Integrações** (`/configuracoes/integracoes`, com redirecionamento de compatibilidade a partir de `/configuracoes/marketplaces`) — subcategoria de Configurações (antiga "Marketplaces")
 
 ---
 

@@ -14,7 +14,7 @@ function redirectToSettings(
   request: NextRequest,
   params: Record<string, string>
 ): NextResponse {
-  const target = new URL("/configuracoes/marketplaces", request.url);
+  const target = new URL("/configuracoes/integracoes", request.url);
   for (const [k, v] of Object.entries(params)) {
     target.searchParams.set(k, v);
   }
