@@ -51,10 +51,10 @@ describe("Contrato de integração /api/management/* e isolamento por usuário",
     }
 
     try {
-      await listingService.setReadyStatus(
+      await listingService.setConnectionStatus(
         lUser1.id,
         "user-2",
-        { status: "READY_FOR_INTEGRATION" },
+        { status: "CONNECTED" },
         null
       );
       expect.fail("Deveria rejeitar usuário não proprietário");
@@ -125,18 +125,19 @@ describe("Contrato de integração /api/management/* e isolamento por usuário",
       null
     );
 
+    expect(listing.status).toBe("NOT_CONNECTED");
     expect(listing.isSingleProduct).toBe(true);
     expect(listing.imageUrls).toHaveLength(2);
     expect(listing.brand).toBe("TermoPro");
     expect(listing.heightCm).toBe(25);
     expect(listing.totalProductCost).toBe(35);
 
-    const ready = await listingService.setReadyStatus(
+    const connected = await listingService.setConnectionStatus(
       listing.id,
       "user-1",
-      { status: "READY_FOR_INTEGRATION" },
+      { status: "CONNECTED" },
       null
     );
-    expect(ready.status).toBe("READY_FOR_INTEGRATION");
+    expect(connected.status).toBe("CONNECTED");
   });
 });

@@ -3,7 +3,7 @@ import { ManagementAuditService } from "./audit.service";
 import {
   createListingSchema,
   listQuerySchema,
-  listingReadySchema,
+  listingConnectionStatusSchema,
   normalizeListingImageUrls,
   resolveListingAttributes,
   updateListingSchema,
@@ -174,7 +174,7 @@ export class ListingService {
     const rawObj = (rawQuery ?? {}) as Record<string, unknown>;
     const rawStatus =
       typeof rawObj.status === "string" &&
-      ["DRAFT", "READY_FOR_INTEGRATION", "ARCHIVED"].includes(rawObj.status)
+      ["NOT_CONNECTED", "CONNECTED", "ARCHIVED"].includes(rawObj.status)
         ? (rawObj.status as CatalogListingStatus)
         : undefined;
 
@@ -392,7 +392,7 @@ export class ListingService {
       heightCm: resolved.heightCm,
       widthCm: resolved.widthCm,
       lengthCm: resolved.lengthCm,
-      status: "DRAFT",
+      status: "NOT_CONNECTED",
     });
 
     await this.audit.log({
@@ -538,7 +538,7 @@ export class ListingService {
     return this.toPublicDto(updated);
   }
 
-  async setReadyStatus(
+  async setConnectionStatus(
     listingId: string,
     userId: string,
     rawInput: unknown,
@@ -553,9 +553,9 @@ export class ListingService {
       });
     }
 
-    const parsed = listingReadySchema.parse(rawInput);
+    const parsed = listingConnectionStatusSchema.parse(rawInput);
 
-    if (parsed.status === "READY_FOR_INTEGRATION") {
+    if (parsed.status === "CONNECTED") {
       if (
         existing.ownProductIds.length === 0 &&
         existing.dropshippingProductIds.length === 0
@@ -564,7 +564,7 @@ export class ListingService {
           status: 400,
           code: "VALIDATION_ERROR",
           message:
-            "Vincule ao menos um produto antes de marcar o anúncio como pronto para integrar.",
+            "Vincule ao menos um produto antes de conectar o anúncio a um marketplace.",
         });
       }
       if (existing.salePrice <= 0) {
@@ -573,7 +573,7 @@ export class ListingService {
           code: "VALIDATION_ERROR",
           field: "salePrice",
           message:
-            "Informe um preço de venda maior que zero para marcar o anúncio como pronto.",
+            "Informe um preço de venda maior que zero para conectar o anúncio.",
         });
       }
     }
@@ -582,7 +582,7 @@ export class ListingService {
       status: parsed.status,
     });
 
-    if (parsed.status === "READY_FOR_INTEGRATION") {
+    if (parsed.status === "CONNECTED") {
       const snapshot: ReadyListingSnapshot = {
         listingId: updated.id,
         userId: updated.userId,
@@ -606,9 +606,9 @@ export class ListingService {
       entityType: "LISTING",
       entityId: listingId,
       eventType:
-        parsed.status === "READY_FOR_INTEGRATION"
-          ? "LISTING_READY"
-          : "LISTING_REVERTED_TO_DRAFT",
+        parsed.status === "CONNECTED"
+          ? "LISTING_CONNECTED"
+          : "LISTING_DISCONNECTED",
       ipAddress,
       metadata: { status: parsed.status },
     });

@@ -865,7 +865,7 @@ export class PrismaManagementRepository implements ManagementRepository {
         heightCm: data.heightCm,
         widthCm: data.widthCm,
         lengthCm: data.lengthCm,
-        status: data.status ?? "DRAFT",
+        status: data.status ?? "NOT_CONNECTED",
         items: {
           create: data.items.map((item) => ({
             sourceType: item.sourceType,

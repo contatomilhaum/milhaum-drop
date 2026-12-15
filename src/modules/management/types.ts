@@ -4,8 +4,8 @@ import { assertSafeImageUrl } from "@/lib/storage/image-validation";
 export const MAX_LISTING_IMAGES = 8;
 
 export type CatalogListingStatus =
-  | "DRAFT"
-  | "READY_FOR_INTEGRATION"
+  | "NOT_CONNECTED"
+  | "CONNECTED"
   | "ARCHIVED";
 
 export type ManagementItemSource = "OWN" | "DROPSHIPPING";
@@ -688,8 +688,8 @@ export const updateListingSchema = createListingSchema
     message: "Informe ao menos um campo para atualizar o anúncio.",
   });
 
-export const listingReadySchema = z.object({
-  status: z.enum(["DRAFT", "READY_FOR_INTEGRATION"]),
+export const listingConnectionStatusSchema = z.object({
+  status: z.enum(["NOT_CONNECTED", "CONNECTED"]),
 });
 
 export const importRowSchema = z

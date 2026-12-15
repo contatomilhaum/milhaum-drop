@@ -40,3 +40,9 @@ Após a entrega inicial, a feature `003-product-listing-management` foi reaberta
 - **Galeria de até 8 imagens no Anúncio (`4b`):** `catalog_listings` passou a armazenar `image_urls` (até 8 imagens ordenadas com capa explícita, sem herança automática da imagem do Produto).
 - **Rótulos de Embalagem (`5a`):** Formulários de Produtos e Anúncios atualizados para exibir `Altura Embalagem (cm)`, `Largura Embalagem (cm)` e `Comprimento Embalagem (cm)`.
 - **Observações adicionadas em `regression-watch.md`:** `W009`, `W010`, `W011`.
+
+
+## Atualização 2026-12-15 — Status de Conexão (`0005`)
+
+- **Status direto de conexão (`T047`–`T050`, migração `0005_listing_connection_status`):** Substituídos os estados `DRAFT` (`Rascunho`) e `READY_FOR_INTEGRATION` (`Pronto para integrar`) por `NOT_CONNECTED` (`Não conectado`) e `CONNECTED` (`Conectado`) em `CatalogListingStatus`. Todo Anúncio nasce como `Não conectado` e o botão `Conectar` (em mockup nesta entrega via `POST /api/management/listings/[id]/connect`, substituindo `/ready`) altera o status para `Conectado`.
+- **Observação adicionada em `regression-watch.md`:** `W012` (e `W007` atualizada).

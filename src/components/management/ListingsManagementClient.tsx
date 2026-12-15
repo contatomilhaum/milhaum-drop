@@ -19,12 +19,12 @@ const STATUS_BADGE: Record<
   CatalogListingStatus,
   { label: string; className: string }
 > = {
-  DRAFT: {
-    label: "Rascunho",
+  NOT_CONNECTED: {
+    label: "Não conectado",
     className: "border-slate-200 bg-slate-100 text-slate-700",
   },
-  READY_FOR_INTEGRATION: {
-    label: "Pronto para integrar",
+  CONNECTED: {
+    label: "Conectado",
     className: "border-emerald-200 bg-emerald-50 text-emerald-800",
   },
   ARCHIVED: {
@@ -109,16 +109,14 @@ export function ListingsManagementClient({
     }
   }
 
-  async function handleToggleReady(item: PublicCatalogListingDto) {
+  async function handleToggleConnection(item: PublicCatalogListingDto) {
     if (busyListingId) return;
     const nextStatus =
-      item.status === "READY_FOR_INTEGRATION"
-        ? "DRAFT"
-        : "READY_FOR_INTEGRATION";
+      item.status === "CONNECTED" ? "NOT_CONNECTED" : "CONNECTED";
     setBusyListingId(item.id);
     setFeedback(null);
     try {
-      const res = await fetch(`/api/management/listings/${item.id}/ready`, {
+      const res = await fetch(`/api/management/listings/${item.id}/connect`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
@@ -129,22 +127,22 @@ export function ListingsManagementClient({
           type: "error",
           text:
             body?.error?.message ??
-            "Não foi possível alterar o status do anúncio.",
+            "Não foi possível alterar o status de conexão do anúncio.",
         });
         return;
       }
       setFeedback({
         type: "success",
         text:
-          nextStatus === "READY_FOR_INTEGRATION"
-            ? `Anúncio "${item.title}" marcado como Pronto para integrar.`
-            : `Anúncio "${item.title}" retornou para Rascunho.`,
+          nextStatus === "CONNECTED"
+            ? `Anúncio "${item.title}" conectado (mockup) aos marketplaces.`
+            : `Anúncio "${item.title}" retornou para Não conectado.`,
       });
       await fetchListings({ page: data.page });
     } catch {
       setFeedback({
         type: "error",
-        text: "Erro de rede ao atualizar status do anúncio.",
+        text: "Erro de rede ao atualizar conexão do anúncio.",
       });
     } finally {
       setBusyListingId(null);
@@ -240,8 +238,13 @@ export function ListingsManagementClient({
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-        Os anúncios são montados internamente primeiro e marcados como{" "}
-        <strong className="text-slate-800">Pronto para integrar</strong>. A publicação nas lojas conectadas (Mercado Livre, Shopee e TikTok Shop) acontecerá na etapa dedicada de publicação após a criação dos anúncios.
+        Todo anúncio nasce com status{" "}
+        <strong className="text-slate-800">Não conectado</strong>. Ao acionar{" "}
+        <strong className="text-slate-800">Conectar</strong> (mockup nesta
+        etapa), o anúncio passa para{" "}
+        <strong className="text-slate-800">Conectado</strong>; a integração real
+        com as lojas (Mercado Livre, Shopee e TikTok Shop) acontecerá na etapa
+        dedicada de publicação.
       </div>
 
       {feedback && (
@@ -289,8 +292,8 @@ export function ListingsManagementClient({
               className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
             >
               <option value="">Todos os status</option>
-              <option value="DRAFT">Rascunho</option>
-              <option value="READY_FOR_INTEGRATION">Pronto para integrar</option>
+              <option value="NOT_CONNECTED">Não conectado</option>
+              <option value="CONNECTED">Conectado</option>
             </select>
             <button
               type="submit"
@@ -444,12 +447,13 @@ export function ListingsManagementClient({
                             <button
                               type="button"
                               disabled={isBusy}
-                              onClick={() => void handleToggleReady(item)}
+                              onClick={() => void handleToggleConnection(item)}
+                              title="Mockup: alterna entre Não conectado e Conectado (integração com marketplaces na próxima etapa)"
                               className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
                             >
-                              {item.status === "READY_FOR_INTEGRATION"
-                                ? "Voltar p/ rascunho"
-                                : "Marcar pronto"}
+                              {item.status === "CONNECTED"
+                                ? "Desconectar"
+                                : "Conectar"}
                             </button>
                             <button
                               type="button"
@@ -522,12 +526,13 @@ export function ListingsManagementClient({
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => void handleToggleReady(item)}
+                        onClick={() => void handleToggleConnection(item)}
+                        title="Mockup: alterna entre Não conectado e Conectado (integração com marketplaces na próxima etapa)"
                         className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800 disabled:opacity-50"
                       >
-                        {item.status === "READY_FOR_INTEGRATION"
-                          ? "Voltar p/ rascunho"
-                          : "Marcar pronto"}
+                        {item.status === "CONNECTED"
+                          ? "Desconectar"
+                          : "Conectar"}
                       </button>
                       <button
                         type="button"

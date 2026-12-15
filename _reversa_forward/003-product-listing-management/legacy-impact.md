@@ -32,3 +32,8 @@
 
 - **Arquivos adicionais/estendidos:** `prisma/migrations/0004_product_variants_and_listing_gallery/migration.sql` (`product_variants`, `variation_attributes`, `image_urls`, `is_kit`, `product_variant_id`, `sale_price` e `stock_quantity` por variação), `src/lib/storage/image-validation.ts`, `src/modules/management/*` e `src/components/management/*`.
 - **Delta funcional:** Inclusão de Variações/Opções de Produtos (formulário + planilha `sku_pai`), galeria ordenada de até 8 imagens por Anúncio (sem herança automática da imagem do Produto), seleção multi-variação (`2a`), kits permitindo repetir o mesmo Produto com variações diferentes e rótulos `Altura/Largura/Comprimento Embalagem (cm)`.
+
+## 6. Atualização de Conexão do Anúncio (`2026-12-15` — Migração `0005`)
+
+- **Arquivos atualizados/adicionados:** `prisma/schema.prisma`, `prisma/migrations/0005_listing_connection_status/migration.sql`, `src/modules/management/listing.service.ts`, `src/app/api/management/listings/[id]/connect/route.ts` (substituindo `/ready`) e `src/components/management/ListingsManagementClient.tsx`.
+- **Delta funcional:** Remoção dos status `DRAFT` (`Rascunho`) e `READY_FOR_INTEGRATION` (`Pronto para integrar`). Todo Anúncio passa a nascer como `NOT_CONNECTED` (`Não conectado`), e o botão mockup `Conectar` alterna para `CONNECTED` (`Conectado`) enquanto a publicação real com marketplaces é preparada para etapa dedicada.

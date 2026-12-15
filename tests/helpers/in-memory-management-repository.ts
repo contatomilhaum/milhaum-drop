@@ -507,7 +507,7 @@ export class InMemoryManagementRepository implements ManagementRepository {
       heightCm: data.heightCm,
       widthCm: data.widthCm,
       lengthCm: data.lengthCm,
-      status: data.status ?? "DRAFT",
+      status: data.status ?? "NOT_CONNECTED",
       createdAt: now,
       updatedAt: now,
       deletedAt: null,

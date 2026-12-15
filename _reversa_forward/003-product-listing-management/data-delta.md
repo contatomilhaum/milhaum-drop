@@ -12,7 +12,7 @@ Sobre o schema atual (`User`, `Session`, `PasswordResetToken`, `RateLimitBucket`
 
 | Enum | Valores | Finalidade |
 |---|---|---|
-| `CatalogListingStatus` | `DRAFT`, `READY_FOR_INTEGRATION`, `ARCHIVED` | Ciclo de vida interno do Anúncio antes da publicação nos marketplaces (`RF-04`, `RF-06`). |
+| `CatalogListingStatus` | `NOT_CONNECTED`, `CONNECTED`, `ARCHIVED` | Ciclo de vida de conexão do Anúncio com os marketplaces (`RF-04`, `RF-06`). Todo Anúncio nasce em `NOT_CONNECTED`. |
 | `ManagementItemSource` | `OWN`, `DROPSHIPPING` | Origem de cada item vinculado ao Anúncio (`RN-02`). |
 
 ## 3. Alterações e entidades novas
@@ -72,7 +72,7 @@ Sobre o schema atual (`User`, `Session`, `PasswordResetToken`, `RateLimitBucket`
 | `height_cm` | `DECIMAL(10,2)` | Sim | `>= 0` | Altura em cm |
 | `width_cm` | `DECIMAL(10,2)` | Sim | `>= 0` | Largura em cm |
 | `length_cm` | `DECIMAL(10,2)` | Sim | `>= 0` | Comprimento em cm |
-| `status` | `Enum CatalogListingStatus` | Não | Default `DRAFT` | Prontidão para etapa de integração (`RF-06`) |
+| `status` | `Enum CatalogListingStatus` | Não | Default `NOT_CONNECTED` | Status de conexão com marketplaces (`RF-06`) |
 | `created_at` | `TIMESTAMPTZ(6)` | Não | Default `now()` | Auditoria |
 | `updated_at` | `TIMESTAMPTZ(6)` | Não | `@updatedAt` | Auditoria |
 | `deleted_at` | `TIMESTAMPTZ(6)` | Sim | `NULL` quando ativo | Exclusão segura (`RF-07`) |

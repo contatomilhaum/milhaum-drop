@@ -15,7 +15,12 @@ export async function POST(
     const ip =
       request.headers.get("x-forwarded-for") ?? request.headers.get("x-real-ip");
 
-    const listing = await listingService.setReadyStatus(id, user.id, body, ip);
+    const listing = await listingService.setConnectionStatus(
+      id,
+      user.id,
+      body,
+      ip
+    );
     return NextResponse.json({ listing }, { status: 200 });
   } catch (err) {
     return toErrorResponse(err);

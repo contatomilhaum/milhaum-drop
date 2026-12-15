@@ -39,7 +39,7 @@
    - Selecione **1 único produto** (`CAM-001`) e confirme que `Marca`, `NCM`, `Peso` e `Dimensões` são herdados automaticamente do produto (e podem ser ajustados).
    - Adicione um **2º produto** ao mesmo anúncio e confirme que o sistema libera os campos técnicos do anúncio para preenchimento manual e soma os custos dos itens.
    - Informe `Preço de Venda` e `Estoque` e salve.
-3. Na listagem de Anúncios, marque o anúncio como **Pronto para integrar** e verifique que nenhuma chamada externa é disparada aos marketplaces e não há opção de importar anúncios externos.
+3. Na listagem de Anúncios, confira que o anúncio nasceu como **Não conectado**, acione o botão mockup **Conectar** para alternar para **Conectado** e verifique que nenhuma chamada externa é disparada aos marketplaces e não há opção de importar anúncios externos.
 
 ## 3. Verificação Automatizada Executada
 

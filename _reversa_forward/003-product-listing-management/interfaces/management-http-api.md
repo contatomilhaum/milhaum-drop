@@ -35,8 +35,8 @@
 
 | Método | Rota | Finalidade |
 |---|---|---|
-| `GET` | `/api/management/listings?q=&status=&page=1&pageSize=10` | Lista Anúncios ativos do usuário com produtos vinculados resumidos, custo total calculado e status (`DRAFT` / `READY_FOR_INTEGRATION`). |
-| `POST` | `/api/management/listings` | Cria Anúncio com `items` (`ownProductIds`, mantendo `dropshippingProductIds: []` validado). Aplica herança automática se `totalItems === 1` e valida campos do kit quando `totalItems > 1`. |
+| `GET` | `/api/management/listings?q=&status=&page=1&pageSize=10` | Lista Anúncios ativos do usuário com produtos vinculados resumidos, custo total calculado e status (`NOT_CONNECTED` / `CONNECTED`). |
+| `POST` | `/api/management/listings` | Cria Anúncio em estado inicial `NOT_CONNECTED` com `ownProducts` (`dropshippingProductIds: []` validado). Aplica herança automática se `totalItems === 1` e valida campos do kit quando `totalItems > 1`. |
 | `PATCH` | `/api/management/listings/[id]` | Atualiza Anúncio e lista de produtos vinculados; reavalia regra de herança 1 vs. N produtos. |
-| `POST` | `/api/management/listings/[id]/ready` | Valida completude do Anúncio (título, preço de venda, estoque >= 0, ao menos 1 produto) e altera `status` para `READY_FOR_INTEGRATION` ou retorna para `DRAFT`, acionando `ListingPublicationHook`. |
+| `POST` | `/api/management/listings/[id]/connect` | Valida completude do Anúncio (título, preço de venda, estoque >= 0, ao menos 1 produto) e altera `status` entre `NOT_CONNECTED` e `CONNECTED` (mockup desta entrega acionando `ListingPublicationHook`). |
 | `DELETE` | `/api/management/listings/[id]` | Exclui logicamente (`deletedAt`) o Anúncio mantendo produtos intactos. |

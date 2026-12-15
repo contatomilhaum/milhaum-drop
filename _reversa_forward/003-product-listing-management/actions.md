@@ -89,6 +89,15 @@
 | T045 | Executar verificação completa (`npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run build`) após a reabertura | T041, T044 | - | `tests/integration/management-api.test.ts` | 🟢 | [X] |
 | T046 | Atualizar `legacy-impact.md`, `regression-watch.md`, `onboarding.md` e acrescentar `## Atualização 2026-12-15` ao adendo `003-product-listing-management.md` | T045 | - | `_reversa_sdd/addenda/003-product-listing-management.md` | 🟢 | [X] |
 
+## Fase 7, Reabertura 2 (Status Não conectado / Conectado e Mockup Conectar)
+
+| ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
+|----|-----------|--------------|-------------|--------------|-------------|--------|
+| T047 | Substituir `DRAFT`/`READY_FOR_INTEGRATION` por `NOT_CONNECTED`/`CONNECTED` em `prisma/schema.prisma` e aplicar migração `0005_listing_connection_status` | T036 | - | `prisma/migrations/0005_listing_connection_status/migration.sql` | 🟢 | [X] |
+| T048 | Atualizar `types.ts`, repositórios, `ListingService.setConnectionStatus` e criar `POST /api/management/listings/[id]/connect` removendo `/ready` | T047 | `[//]` | `src/app/api/management/listings/[id]/connect/route.ts` | 🟢 | [X] |
+| T049 | Substituir `Marcar pronto`/`Voltar p/ rascunho` por botão mockup `Conectar`/`Desconectar` e badges `Não conectado`/`Conectado` em `ListingsManagementClient.tsx` | T048 | - | `src/components/management/ListingsManagementClient.tsx` | 🟢 | [X] |
+| T050 | Atualizar testes unitários/integração, artefatos Reversa e validar `typecheck`, `test` e `build` | T049 | - | `_reversa_sdd/addenda/003-product-listing-management.md` | 🟢 | [X] |
+
 ## Notas de execução
 
 <!-- Reservado para /reversa-coding registrar observações de execução. -->

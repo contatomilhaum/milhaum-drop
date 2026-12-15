@@ -44,3 +44,8 @@
 {"ts":"2026-12-15T16:38:18-03:00","action":"T044","status":"done","files":["src/components/management/ProductsManagementClient.tsx","src/components/management/ListingsManagementClient.tsx"]}
 {"ts":"2026-12-15T16:38:18-03:00","action":"T045","status":"done","files":["tests/integration/management-api.test.ts"]}
 {"ts":"2026-12-15T16:38:18-03:00","action":"T046","status":"done","files":["_reversa_sdd/addenda/003-product-listing-management.md","_reversa_forward/003-product-listing-management/legacy-impact.md","_reversa_forward/003-product-listing-management/regression-watch.md"]}
+
+{"ts":"2026-12-15T17:18:00-03:00","action":"T047","status":"done","files":["prisma/schema.prisma","prisma/migrations/0005_listing_connection_status/migration.sql"]}
+{"ts":"2026-12-15T17:18:00-03:00","action":"T048","status":"done","files":["src/modules/management/types.ts","src/modules/management/prisma-management.repository.ts","src/modules/management/listing.service.ts","src/app/api/management/listings/[id]/connect/route.ts"]}
+{"ts":"2026-12-15T17:18:00-03:00","action":"T049","status":"done","files":["src/components/management/ListingsManagementClient.tsx"]}
+{"ts":"2026-12-15T17:18:00-03:00","action":"T050","status":"done","files":["tests/unit/management-listings.test.ts","tests/integration/management-api.test.ts","_reversa_sdd/addenda/003-product-listing-management.md"]}

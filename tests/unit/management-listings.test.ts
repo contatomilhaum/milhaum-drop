@@ -195,7 +195,7 @@ describe("ListingService — galeria 8 imagens (4b), variações 2a e kit com me
     expect(kit.heightCm).toBe(10);
   });
 
-  it("dispara hook ao marcar READY_FOR_INTEGRATION", async () => {
+  it("cria anúncio como NOT_CONNECTED e dispara hook ao marcar CONNECTED", async () => {
     const { repo, productService } = createListingTestContext();
     const audit = new ManagementAuditService(repo);
     const hook = { onListingReadyForIntegration: vi.fn(async () => undefined) };
@@ -218,14 +218,16 @@ describe("ListingService — galeria 8 imagens (4b), variações 2a e kit com me
       null
     );
 
-    const ready = await listingService.setReadyStatus(
+    expect(created.status).toBe("NOT_CONNECTED");
+
+    const connected = await listingService.setConnectionStatus(
       created.id,
       "user-1",
-      { status: "READY_FOR_INTEGRATION" },
+      { status: "CONNECTED" },
       null
     );
 
-    expect(ready.status).toBe("READY_FOR_INTEGRATION");
+    expect(connected.status).toBe("CONNECTED");
     expect(hook.onListingReadyForIntegration).toHaveBeenCalledTimes(1);
   });
 });
