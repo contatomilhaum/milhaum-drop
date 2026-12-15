@@ -372,9 +372,14 @@ export function ListingsManagementClient({
                                 {item.title}
                               </p>
                               <p className="text-xs text-slate-500">
-                                {item.isSingleProduct
-                                  ? "Unitário (herança automática)"
-                                  : `Kit (${item.linkedProducts.length} item(ns))`}
+                                {item.isKit
+                                  ? `Kit (${item.linkedProducts.length} item(ns))`
+                                  : item.linkedProducts.some((lp) => lp.productVariantId)
+                                  ? `Unitário (${item.linkedProducts.length} variação(ões))`
+                                  : "Unitário (herança automática)"}
+                                {item.imageUrls.length > 1
+                                  ? ` · ${item.imageUrls.length} imagens`
+                                  : ""}
                                 {item.brand ? ` · ${item.brand}` : ""}
                               </p>
                             </div>
@@ -387,12 +392,13 @@ export function ListingsManagementClient({
                             </span>
                           ) : (
                             <div className="space-y-0.5">
-                              {item.linkedProducts.map((lp) => (
-                                <div key={lp.id}>
+                              {item.linkedProducts.map((lp, idx) => (
+                                <div key={`${lp.id}-${lp.productVariantId ?? idx}`}>
                                   <span className="font-mono font-semibold text-emerald-700">
-                                    {lp.internalSku}
-                                  </span>{" "}
-                                  ({lp.quantity}x)
+                                    {lp.variantSku ?? lp.internalSku}
+                                  </span>
+                                  {lp.variantLabel ? ` (${lp.variantLabel})` : ""} ·{" "}
+                                  {lp.quantity}x
                                 </div>
                               ))}
                             </div>
@@ -471,9 +477,14 @@ export function ListingsManagementClient({
                           {item.title}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500">
-                          {item.isSingleProduct
-                            ? "Unitário (herança automática)"
-                            : `Kit (${item.linkedProducts.length} item(ns))`}
+                          {item.isKit
+                            ? `Kit (${item.linkedProducts.length} item(ns))`
+                            : item.linkedProducts.some((lp) => lp.productVariantId)
+                            ? `Unitário (${item.linkedProducts.length} variação(ões))`
+                            : "Unitário (herança automática)"}
+                          {item.imageUrls.length > 1
+                            ? ` · ${item.imageUrls.length} imagens`
+                            : ""}
                         </p>
                       </div>
                       <span

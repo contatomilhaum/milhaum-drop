@@ -4,6 +4,7 @@ import {
   createListingSchema,
   listQuerySchema,
   listingReadySchema,
+  normalizeListingImageUrls,
   resolveListingAttributes,
   updateListingSchema,
   type CatalogListingLinkedProductSummaryDto,
@@ -13,6 +14,7 @@ import {
   type ListingPublicationHook,
   type ManagementRepository,
   type PaginatedResult,
+  type ProductVariantRecord,
   type PublicCatalogListingDto,
   type ReadyListingSnapshot,
 } from "./types";
@@ -26,12 +28,20 @@ function formatDecimalForHook(
 }
 
 /**
- * Implementação padrão sem chamadas externas aos marketplaces nesta entrega (`3c`).
+ * Implementação padrão sem chamadas externas aos marketplaces nesta entrega.
  */
 export class NoopListingPublicationHook implements ListingPublicationHook {
   async onListingReadyForIntegration(): Promise<void> {
     // Intencionalmente vazio em 003-product-listing-management.
   }
+}
+
+interface ResolvedOwnSelectionItem {
+  product: InternalProductRecord;
+  variant: ProductVariantRecord | null;
+  quantity: number;
+  salePrice: number | null;
+  stockQuantity: number | null;
 }
 
 export class ListingService {
@@ -62,23 +72,39 @@ export class ListingService {
     }
 
     const linkedProducts: CatalogListingLinkedProductSummaryDto[] = [];
-    const productsWithQty: Array<InternalProductRecord & { quantity: number }> =
-      [];
+    const itemsForCalc: Array<{
+      product: InternalProductRecord;
+      variant: ProductVariantRecord | null;
+      quantity: number;
+    }> = [];
 
     for (const item of record.items) {
       if (item.sourceType === "OWN" && item.internalProductId) {
         const prod = resolvedMap.get(item.internalProductId);
         if (prod) {
-          productsWithQty.push({ ...prod, quantity: item.quantity });
+          const variant = item.productVariantId
+            ? prod.variants.find((v) => v.id === item.productVariantId) ?? null
+            : null;
+          itemsForCalc.push({
+            product: prod,
+            variant,
+            quantity: item.quantity,
+          });
           linkedProducts.push({
             id: prod.id,
+            productVariantId: variant?.id ?? item.productVariantId ?? null,
+            variantSku: variant?.variantSku ?? null,
+            variantLabel: variant?.label ?? null,
+            variantAttributes: variant?.attributes ?? null,
             sourceType: "OWN",
             internalSku: prod.internalSku,
             title: prod.title,
-            imageUrl: prod.imageUrl,
-            costPrice: prod.costPrice,
-            extraCost: prod.extraCost,
+            imageUrl: variant?.imageUrl ?? prod.imageUrl,
+            costPrice: variant?.costPrice ?? prod.costPrice,
+            extraCost: variant?.extraCost ?? prod.extraCost,
             quantity: item.quantity,
+            salePrice: item.salePrice,
+            stockQuantity: item.stockQuantity,
             brand: prod.brand,
             ncm: prod.ncm,
             weightKg: prod.weightKg,
@@ -90,34 +116,43 @@ export class ListingService {
       }
     }
 
-    const totalItemCount =
-      record.items.length + record.dropshippingProductIds.length;
+    const dropshippingCount = (record.dropshippingProductIds ?? []).length;
+    const distinctOwnIds = Array.from(
+      new Set(itemsForCalc.map((i) => i.product.id))
+    );
     const isSingleProduct =
-      productsWithQty.length === 1 &&
-      record.dropshippingProductIds.length === 0 &&
-      productsWithQty[0].quantity === 1 &&
-      totalItemCount === 1;
+      !record.isKit &&
+      dropshippingCount === 0 &&
+      distinctOwnIds.length === 1 &&
+      itemsForCalc.every((i) => i.quantity === 1);
+
+    const unitCosts = itemsForCalc.map((item) => {
+      const c = item.variant?.costPrice ?? item.product.costPrice;
+      const e = item.variant?.extraCost ?? item.product.extraCost;
+      return (c + e) * item.quantity;
+    });
 
     const totalProductCost =
-      Math.round(
-        productsWithQty.reduce(
-          (acc, p) => acc + (p.costPrice + p.extraCost) * p.quantity,
-          0
-        ) * 100
-      ) / 100;
+      itemsForCalc.length === 0
+        ? 0
+        : isSingleProduct && itemsForCalc.length > 1
+        ? Math.round(Math.min(...unitCosts) * 100) / 100
+        : Math.round(unitCosts.reduce((acc, c) => acc + c, 0) * 100) / 100;
 
     return {
       id: record.id,
       title: record.title,
       description: record.description,
-      imageUrl: record.imageUrl,
+      imageUrl: record.imageUrls[0] ?? record.imageUrl ?? null,
+      imageUrls: record.imageUrls,
+      isKit: record.isKit,
       salePrice: record.salePrice,
       stockQuantity: record.stockQuantity,
       ownProductIds: record.ownProductIds,
-      dropshippingProductIds: record.dropshippingProductIds,
+      dropshippingProductIds: record.dropshippingProductIds ?? [],
       linkedProducts,
       isSingleProduct,
-      inheritedFromProductId: isSingleProduct ? productsWithQty[0].id : null,
+      inheritedFromProductId: isSingleProduct ? distinctOwnIds[0] : null,
       totalProductCost,
       brand: record.brand,
       ncm: record.ncm,
@@ -179,10 +214,16 @@ export class ListingService {
     };
   }
 
-  private async loadAndValidateOwnProducts(
+  private async loadAndValidateOwnItems(
     userId: string,
-    ownProducts: Array<{ productId: string; quantity: number }>
-  ): Promise<Array<InternalProductRecord & { quantity: number }>> {
+    ownProducts: Array<{
+      productId: string;
+      productVariantId?: string | null;
+      quantity: number;
+      salePrice?: number | null;
+      stockQuantity?: number | null;
+    }>
+  ): Promise<ResolvedOwnSelectionItem[]> {
     const requestedIds = Array.from(
       new Set(ownProducts.map((item) => item.productId))
     );
@@ -197,23 +238,82 @@ export class ListingService {
         status: 400,
         code: "VALIDATION_ERROR",
         field: "ownProducts",
-        message: "Um ou mais produtos selecionados não existem ou não pertencem à sua conta.",
+        message:
+          "Um ou mais produtos selecionados não existem ou não pertencem à sua conta.",
       });
     }
 
-    // Agrega quantidades se o mesmo produto aparecer repetido
-    const aggregated = new Map<string, number>();
-    for (const item of ownProducts) {
-      aggregated.set(
-        item.productId,
-        (aggregated.get(item.productId) ?? 0) + item.quantity
-      );
+    const resolved: ResolvedOwnSelectionItem[] = [];
+    for (const entry of ownProducts) {
+      const product = byId.get(entry.productId)!;
+      let variant: ProductVariantRecord | null = null;
+      if (entry.productVariantId) {
+        variant =
+          product.variants.find((v) => v.id === entry.productVariantId) ?? null;
+        if (!variant) {
+          throw new AppError({
+            status: 400,
+            code: "VALIDATION_ERROR",
+            field: "ownProducts",
+            message: `A variação selecionada não pertence ao produto "${product.internalSku}".`,
+          });
+        }
+      }
+      resolved.push({
+        product,
+        variant,
+        quantity: entry.quantity,
+        salePrice: entry.salePrice ?? null,
+        stockQuantity: entry.stockQuantity ?? null,
+      });
     }
 
-    return Array.from(aggregated.entries()).map(([productId, quantity]) => ({
-      ...byId.get(productId)!,
-      quantity,
-    }));
+    return resolved;
+  }
+
+  private computeEffectiveListingModeAndPricing(params: {
+    requestedIsKit?: boolean;
+    items: ResolvedOwnSelectionItem[];
+    fallbackSalePrice: number;
+    fallbackStockQuantity: number;
+  }): {
+    isKit: boolean;
+    salePrice: number;
+    stockQuantity: number;
+  } {
+    const distinctProductIds = Array.from(
+      new Set(params.items.map((i) => i.product.id))
+    );
+
+    const inferredIsKit =
+      params.requestedIsKit !== undefined
+        ? params.requestedIsKit || distinctProductIds.length > 1
+        : distinctProductIds.length > 1 ||
+          params.items.some((i) => i.quantity > 1);
+
+    if (!inferredIsKit && distinctProductIds.length === 1) {
+      const prices = params.items
+        .map((i) => i.salePrice)
+        .filter((p): p is number => p !== null);
+      const stocks = params.items
+        .map((i) => i.stockQuantity)
+        .filter((s): s is number => s !== null);
+
+      const salePrice =
+        prices.length > 0 ? Math.min(...prices) : params.fallbackSalePrice;
+      const stockQuantity =
+        stocks.length > 0
+          ? stocks.reduce((acc, s) => acc + s, 0)
+          : params.fallbackStockQuantity;
+
+      return { isKit: false, salePrice, stockQuantity };
+    }
+
+    return {
+      isKit: inferredIsKit,
+      salePrice: params.fallbackSalePrice,
+      stockQuantity: params.fallbackStockQuantity,
+    };
   }
 
   async createListing(
@@ -222,15 +322,20 @@ export class ListingService {
     ipAddress: string | null | undefined
   ): Promise<PublicCatalogListingDto> {
     const parsed = createListingSchema.parse(rawInput);
-    const productsWithQty = await this.loadAndValidateOwnProducts(
-      userId,
-      parsed.ownProducts
-    );
+    const items = await this.loadAndValidateOwnItems(userId, parsed.ownProducts);
+
+    const { isKit, salePrice, stockQuantity } =
+      this.computeEffectiveListingModeAndPricing({
+        requestedIsKit: parsed.isKit,
+        items,
+        fallbackSalePrice: parsed.salePrice,
+        fallbackStockQuantity: parsed.stockQuantity,
+      });
 
     const resolved = resolveListingAttributes({
-      products: productsWithQty,
+      isKit,
+      products: items,
       input: {
-        imageUrl: parsed.imageUrl,
         brand: parsed.brand,
         ncm: parsed.ncm,
         weightKg: parsed.weightKg,
@@ -240,8 +345,15 @@ export class ListingService {
       },
     });
 
+    // Galeria de até 8 imagens preenchida exclusivamente no Anúncio (4b — sem herança automática do Produto)
+    const imageUrls = normalizeListingImageUrls(
+      parsed.imageUrls,
+      parsed.imageUrl
+    );
+    const imageUrl = imageUrls[0] ?? null;
+
     if (resolved.isSingleProduct && parsed.syncSingleProductAttributes) {
-      const single = productsWithQty[0];
+      const single = items[0].product;
       await this.repo.updateProduct(single.id, {
         brand: resolved.brand,
         ncm: resolved.ncm,
@@ -249,25 +361,29 @@ export class ListingService {
         heightCm: resolved.heightCm,
         widthCm: resolved.widthCm,
         lengthCm: resolved.lengthCm,
-        ...(resolved.imageUrl ? { imageUrl: resolved.imageUrl } : {}),
       });
     }
 
-    const ownProductIds = productsWithQty.map((p) => p.id);
+    const ownProductIds = Array.from(new Set(items.map((i) => i.product.id)));
     const created = await this.repo.createListing({
       userId,
       title: parsed.title,
       description: parsed.description ?? null,
-      imageUrl: resolved.imageUrl,
-      salePrice: parsed.salePrice,
-      stockQuantity: parsed.stockQuantity,
+      imageUrl,
+      imageUrls,
+      isKit,
+      salePrice,
+      stockQuantity,
       ownProductIds,
       dropshippingProductIds: [],
-      items: productsWithQty.map((p, idx) => ({
+      items: items.map((item, idx) => ({
         sourceType: "OWN",
-        internalProductId: p.id,
+        internalProductId: item.product.id,
+        productVariantId: item.variant?.id ?? null,
         dropshippingProductId: null,
-        quantity: p.quantity,
+        quantity: item.quantity,
+        salePrice: isKit ? null : item.salePrice,
+        stockQuantity: isKit ? null : item.stockQuantity,
         sortOrder: idx,
       })),
       brand: resolved.brand,
@@ -287,7 +403,9 @@ export class ListingService {
       ipAddress,
       metadata: {
         ownProductCount: ownProductIds.length,
-        isSingleProduct: resolved.isSingleProduct,
+        itemsCount: items.length,
+        isKit,
+        imagesCount: imageUrls.length,
       },
     });
 
@@ -317,7 +435,10 @@ export class ListingService {
         .filter((it) => it.sourceType === "OWN" && it.internalProductId)
         .map((it) => ({
           productId: it.internalProductId!,
+          productVariantId: it.productVariantId,
           quantity: it.quantity,
+          salePrice: it.salePrice,
+          stockQuantity: it.stockQuantity,
         }));
 
     if (effectiveOwnInput.length === 0) {
@@ -329,16 +450,20 @@ export class ListingService {
       });
     }
 
-    const productsWithQty = await this.loadAndValidateOwnProducts(
-      userId,
-      effectiveOwnInput
-    );
+    const items = await this.loadAndValidateOwnItems(userId, effectiveOwnInput);
+    const { isKit, salePrice, stockQuantity } =
+      this.computeEffectiveListingModeAndPricing({
+        requestedIsKit:
+          parsed.isKit !== undefined ? parsed.isKit : existing.isKit,
+        items,
+        fallbackSalePrice: parsed.salePrice ?? existing.salePrice,
+        fallbackStockQuantity: parsed.stockQuantity ?? existing.stockQuantity,
+      });
 
     const resolved = resolveListingAttributes({
-      products: productsWithQty,
+      isKit,
+      products: items,
       input: {
-        imageUrl:
-          parsed.imageUrl !== undefined ? parsed.imageUrl : existing.imageUrl,
         brand: parsed.brand !== undefined ? parsed.brand : existing.brand,
         ncm: parsed.ncm !== undefined ? parsed.ncm : existing.ncm,
         weightKg:
@@ -352,8 +477,14 @@ export class ListingService {
       },
     });
 
+    const imageUrls =
+      parsed.imageUrls !== undefined || parsed.imageUrl !== undefined
+        ? normalizeListingImageUrls(parsed.imageUrls, parsed.imageUrl)
+        : existing.imageUrls;
+    const imageUrl = imageUrls[0] ?? null;
+
     if (resolved.isSingleProduct && parsed.syncSingleProductAttributes) {
-      const single = productsWithQty[0];
+      const single = items[0].product;
       await this.repo.updateProduct(single.id, {
         brand: resolved.brand,
         ncm: resolved.ncm,
@@ -361,25 +492,29 @@ export class ListingService {
         heightCm: resolved.heightCm,
         widthCm: resolved.widthCm,
         lengthCm: resolved.lengthCm,
-        ...(resolved.imageUrl ? { imageUrl: resolved.imageUrl } : {}),
       });
     }
 
-    const ownProductIds = productsWithQty.map((p) => p.id);
+    const ownProductIds = Array.from(new Set(items.map((i) => i.product.id)));
     const updated = await this.repo.updateListing(listingId, {
       title: parsed.title,
       description: parsed.description,
-      imageUrl: resolved.imageUrl,
-      salePrice: parsed.salePrice,
-      stockQuantity: parsed.stockQuantity,
+      imageUrl,
+      imageUrls,
+      isKit,
+      salePrice,
+      stockQuantity,
       ownProductIds: parsed.ownProducts ? ownProductIds : undefined,
       dropshippingProductIds: parsed.dropshippingProductIds,
       items: parsed.ownProducts
-        ? productsWithQty.map((p, idx) => ({
+        ? items.map((item, idx) => ({
             sourceType: "OWN",
-            internalProductId: p.id,
+            internalProductId: item.product.id,
+            productVariantId: item.variant?.id ?? null,
             dropshippingProductId: null,
-            quantity: p.quantity,
+            quantity: item.quantity,
+            salePrice: isKit ? null : item.salePrice,
+            stockQuantity: isKit ? null : item.stockQuantity,
             sortOrder: idx,
           }))
         : undefined,

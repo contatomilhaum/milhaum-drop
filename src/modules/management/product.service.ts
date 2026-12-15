@@ -2,11 +2,13 @@ import { AppError } from "@/lib/http/error-response";
 import { ManagementAuditService } from "./audit.service";
 import {
   createProductSchema,
+  formatVariantLabel,
   listQuerySchema,
   toPublicInternalProductDto,
   updateProductSchema,
   type ManagementRepository,
   type PaginatedResult,
+  type ProductVariantInput,
   type PublicInternalProductDto,
 } from "./types";
 
@@ -15,6 +17,69 @@ export class ProductService {
     private readonly repo: ManagementRepository,
     private readonly audit: ManagementAuditService
   ) {}
+
+  private async validateProductAndVariantSkus(params: {
+    userId: string;
+    excludeProductId?: string;
+    internalSku: string;
+    variants: ProductVariantInput[];
+  }): Promise<void> {
+    const parentSkuLower = params.internalSku.trim().toLowerCase();
+    const seenVariantSkus = new Set<string>();
+
+    for (const v of params.variants) {
+      const vSkuLower = v.variantSku.trim().toLowerCase();
+      if (vSkuLower === parentSkuLower) {
+        throw new AppError({
+          status: 400,
+          code: "VALIDATION_ERROR",
+          field: "variants",
+          message: `O SKU da variação "${v.variantSku}" não pode ser igual ao SKU Interno do produto pai.`,
+        });
+      }
+      if (seenVariantSkus.has(vSkuLower)) {
+        throw new AppError({
+          status: 400,
+          code: "VALIDATION_ERROR",
+          field: "variants",
+          message: `SKU de variação duplicado no mesmo produto: "${v.variantSku}".`,
+        });
+      }
+      seenVariantSkus.add(vSkuLower);
+    }
+
+    const allSkus = [
+      params.internalSku,
+      ...params.variants.map((v) => v.variantSku),
+    ];
+
+    const [existingProducts, existingVariants] = await Promise.all([
+      this.repo.findActiveProductsBySkus(params.userId, allSkus),
+      this.repo.findActiveVariantsBySkus(params.userId, allSkus),
+    ]);
+
+    for (const prod of existingProducts) {
+      if (prod.id !== params.excludeProductId) {
+        throw new AppError({
+          status: 409,
+          code: "PRODUCT_SKU_CONFLICT",
+          field: "internalSku",
+          message: `Já existe um produto ativo usando o SKU "${prod.internalSku}".`,
+        });
+      }
+    }
+
+    for (const variant of existingVariants) {
+      if (variant.productId !== params.excludeProductId) {
+        throw new AppError({
+          status: 409,
+          code: "PRODUCT_SKU_CONFLICT",
+          field: "variants",
+          message: `Já existe uma variação ativa usando o SKU "${variant.variantSku}".`,
+        });
+      }
+    }
+  }
 
   async listProducts(
     userId: string,
@@ -47,18 +112,23 @@ export class ProductService {
   ): Promise<PublicInternalProductDto> {
     const parsed = createProductSchema.parse(rawInput);
 
-    const existing = await this.repo.findActiveProductBySku(
+    const normalizedVariants: ProductVariantInput[] = (
+      parsed.variants ?? []
+    ).map((v) => ({
+      id: v.id,
+      variantSku: v.variantSku,
+      label: formatVariantLabel(v.attributes, v.label),
+      attributes: v.attributes,
+      costPrice: v.costPrice ?? null,
+      extraCost: v.extraCost ?? null,
+      imageUrl: v.imageUrl ?? null,
+    }));
+
+    await this.validateProductAndVariantSkus({
       userId,
-      parsed.internalSku
-    );
-    if (existing) {
-      throw new AppError({
-        status: 409,
-        code: "PRODUCT_SKU_CONFLICT",
-        field: "internalSku",
-        message: `Já existe um produto ativo com o SKU Interno "${parsed.internalSku}".`,
-      });
-    }
+      internalSku: parsed.internalSku,
+      variants: normalizedVariants,
+    });
 
     const created = await this.repo.createProduct({
       userId,
@@ -73,6 +143,8 @@ export class ProductService {
       heightCm: parsed.heightCm ?? null,
       widthCm: parsed.widthCm ?? null,
       lengthCm: parsed.lengthCm ?? null,
+      variationAttributes: parsed.variationAttributes ?? [],
+      variants: normalizedVariants,
     });
 
     await this.audit.log({
@@ -81,7 +153,10 @@ export class ProductService {
       entityId: created.id,
       eventType: "PRODUCT_CREATED",
       ipAddress,
-      metadata: { internalSku: created.internalSku },
+      metadata: {
+        internalSku: created.internalSku,
+        variantsCount: created.variants.length,
+      },
     });
 
     return toPublicInternalProductDto(created, 0);
@@ -104,25 +179,46 @@ export class ProductService {
 
     const parsed = updateProductSchema.parse(rawInput);
 
-    if (
-      parsed.internalSku &&
-      parsed.internalSku.toLowerCase() !== existing.internalSku.toLowerCase()
-    ) {
-      const conflict = await this.repo.findActiveProductBySku(
-        userId,
-        parsed.internalSku
-      );
-      if (conflict && conflict.id !== productId) {
-        throw new AppError({
-          status: 409,
-          code: "PRODUCT_SKU_CONFLICT",
-          field: "internalSku",
-          message: `Já existe um produto ativo com o SKU Interno "${parsed.internalSku}".`,
-        });
-      }
-    }
+    const effectiveSku = parsed.internalSku ?? existing.internalSku;
+    const normalizedVariants: ProductVariantInput[] | undefined =
+      parsed.variants !== undefined
+        ? parsed.variants.map((v) => ({
+            id: v.id,
+            variantSku: v.variantSku,
+            label: formatVariantLabel(v.attributes, v.label),
+            attributes: v.attributes,
+            costPrice: v.costPrice ?? null,
+            extraCost: v.extraCost ?? null,
+            imageUrl: v.imageUrl ?? null,
+          }))
+        : undefined;
 
-    const updated = await this.repo.updateProduct(productId, parsed);
+    await this.validateProductAndVariantSkus({
+      userId,
+      excludeProductId: productId,
+      internalSku: effectiveSku,
+      variants:
+        normalizedVariants ??
+        existing.variants.map((v) => ({
+          id: v.id,
+          variantSku: v.variantSku,
+          label: v.label,
+          attributes: v.attributes,
+          costPrice: v.costPrice,
+          extraCost: v.extraCost,
+          imageUrl: v.imageUrl,
+        })),
+    });
+
+    const { variants: _ignoredVariants, ...restParsed } = parsed;
+    void _ignoredVariants;
+
+    const updated = await this.repo.updateProduct(productId, {
+      ...restParsed,
+      ...(normalizedVariants !== undefined
+        ? { variants: normalizedVariants }
+        : {}),
+    });
     const linkedListingsCount =
       await this.repo.countLinkedListingsForProduct(productId);
 
@@ -134,6 +230,7 @@ export class ProductService {
       ipAddress,
       metadata: {
         internalSku: updated.internalSku,
+        variantsCount: updated.variants.length,
         updatedFields: Object.keys(parsed),
       },
     });

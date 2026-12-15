@@ -320,11 +320,16 @@ export function ProductsManagementClient({
                       </td>
                       <td className="py-3 pr-3">
                         <p className="font-medium text-slate-900">{item.title}</p>
-                        {item.linkedListingsCount > 0 && (
-                          <p className="text-xs text-slate-500">
-                            Em {item.linkedListingsCount} anúncio(s)
-                          </p>
-                        )}
+                        <div className="flex flex-wrap gap-2 text-xs text-slate-500">
+                          {item.variants.length > 0 && (
+                            <span className="font-medium text-emerald-700">
+                              {item.variants.length} variação(ões)
+                            </span>
+                          )}
+                          {item.linkedListingsCount > 0 && (
+                            <span>Em {item.linkedListingsCount} anúncio(s)</span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 pr-3 font-medium text-slate-800">
                         {formatBrl(item.costPrice)}
@@ -402,6 +407,9 @@ export function ProductsManagementClient({
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
                         {summarizeSpecs(item)}
+                        {item.variants.length > 0
+                          ? ` · ${item.variants.length} variação(ões)`
+                          : ""}
                       </p>
                     </div>
                   </div>

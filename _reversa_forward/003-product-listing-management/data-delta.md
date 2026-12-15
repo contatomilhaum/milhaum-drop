@@ -109,3 +109,30 @@ Sobre o schema atual (`User`, `Session`, `PasswordResetToken`, `RateLimitBucket`
 - **Diferenças em relação ao rascunho de `_reversa_sdd/sdd/product-listing-management.md#9`:**
   - `InternalProduct` passa a não ter coluna `source_type` nem `dropshipping_product_id`, pois representa exclusivamente os produtos próprios cadastrados manualmente/por planilha na Etapa 1, incorporando características padrão opcionais (`brand`, `ncm`, `weight_kg`, `height_cm`, `width_cm`, `length_cm`) e `deleted_at`.
   - `MarketplaceListing` da spec original é substituído nesta entrega por `CatalogListing` (`Anúncios`) + `CatalogListingItem`, refletindo a arquitetura de 2 etapas definida em `2026-12-15` (Anúncio interno com listas de produtos próprios e de dropshipping antes da integração com marketplaces).
+---
+
+## 5. Extensão da Reabertura (`2026-12-15` — Migração `0004_product_variants_and_listing_gallery`)
+
+### 5.1 `ProductVariant` (Tabela `product_variants`)
+- `id` (`UUID` PK)
+- `product_id` (`UUID`, FK → `internal_products.id` `ON DELETE CASCADE`)
+- `user_id` (`UUID`, FK → `users.id` `ON DELETE CASCADE`)
+- `variant_sku` (`VARCHAR(80)` — único por `user_id` entre variantes ativas via índice parcial único `product_variants_active_sku_uniq WHERE deleted_at IS NULL`)
+- `label` (`VARCHAR(150)` — ex.: `Preto / M`)
+- `attributes` (`JSONB` — mapa atributo → valor, ex.: `{"Cor":"Preto","Tamanho":"M"}`)
+- `cost_price` (`DECIMAL(12,2)?` — quando nulo, herda `cost_price` do produto pai)
+- `extra_cost` (`DECIMAL(12,2)?` — quando nulo, herda `extra_cost` do produto pai)
+- `image_url` (`TEXT?`)
+- `created_at`, `updated_at`, `deleted_at`
+
+### 5.2 Alterações em `InternalProduct` (`internal_products`)
+- `variation_attributes` (`JSONB?` — definição dos eixos de variação cadastrados no produto, ex.: `[{"name":"Cor","values":["Preto","Branco"]}]`)
+
+### 5.3 Alterações em `CatalogListing` (`catalog_listings`) e `CatalogListingItem` (`catalog_listing_items`)
+- Em `catalog_listings`:
+  - `image_urls` (`TEXT[]`, default `{}` — galeria ordenada de até 8 URLs de imagem; `image_url` mantém espelho da primeira imagem `image_urls[0]`)
+  - `is_kit` (`BOOLEAN`, default `false` — diferencia anúncio unitário com variações selecionadas de kit/combo com múltiplos itens)
+- Em `catalog_listing_items`:
+  - `product_variant_id` (`UUID?`, FK → `product_variants.id` `ON DELETE SET NULL`)
+  - `sale_price` (`DECIMAL(12,2)?` — preço de venda por variação no anúncio unitário)
+  - `stock_quantity` (`INTEGER?` — estoque por variação no anúncio unitário)

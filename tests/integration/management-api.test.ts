@@ -64,7 +64,7 @@ describe("Contrato de integração /api/management/* e isolamento por usuário",
     }
   });
 
-  it("valida fluxo completo Produto -> Planilha -> Anúncio -> Prontidão para integração", async () => {
+  it("valida fluxo completo Produto com variação -> Planilha (sku_pai) -> Anúncio com galeria -> Prontidão", async () => {
     const repo = new InMemoryManagementRepository();
     const audit = new ManagementAuditService(repo);
     const productService = new ProductService(repo, audit);
@@ -76,8 +76,9 @@ describe("Contrato de integração /api/management/* e isolamento por usuário",
     );
 
     const csv = [
-      "sku_interno,titulo,preco_custo,custo_extra,marca,ncm,peso_kg,altura_cm,largura_cm,comprimento_cm",
-      "SKU-100,Garrafa Térmica 500ml,32.00,3.00,TermoPro,73239300,0.420,25,8,8",
+      "sku_pai,sku_interno,titulo,variacao_atributos,preco_custo,custo_extra,marca,ncm,peso_kg,altura_embalagem_cm,largura_embalagem_cm,comprimento_embalagem_cm",
+      ",SKU-100,Garrafa Térmica 500ml,,32.00,3.00,TermoPro,73239300,0.420,25,8,8",
+      "SKU-100,SKU-100-PRT,Preta,Cor=Preta,,,,,,",
     ].join("\n");
 
     const preview = await importService.previewImport(
@@ -85,14 +86,14 @@ describe("Contrato de integração /api/management/* e isolamento por usuário",
       "catalogo.csv",
       Buffer.from(csv, "utf8")
     );
-    expect(preview.validRowsCount).toBe(1);
+    expect(preview.validRowsCount).toBe(2);
 
     const confirmed = await importService.confirmImport(
       "user-1",
       { duplicatePolicy: "UPSERT", rows: preview.validRows },
       null
     );
-    expect(confirmed.createdCount).toBe(1);
+    expect(confirmed.createdCount).toBe(2);
 
     const products = await productService.listProducts("user-1", {
       page: 1,
@@ -100,22 +101,34 @@ describe("Contrato de integração /api/management/* e isolamento por usuário",
     });
     expect(products.items).toHaveLength(1);
     const prod = products.items[0];
+    expect(prod.variants).toHaveLength(1);
 
     const listing = await listingService.createListing(
       "user-1",
       {
         title: "Garrafa Térmica Inox 500ml",
         description: "Mantém temperatura por 12h",
-        salePrice: 79.9,
-        stockQuantity: 25,
-        ownProducts: [{ productId: prod.id, quantity: 1 }],
+        imageUrls: [
+          "https://cdn.exemplo.com/garrafa-1.jpg",
+          "https://cdn.exemplo.com/garrafa-2.jpg",
+        ],
+        ownProducts: [
+          {
+            productId: prod.id,
+            productVariantId: prod.variants[0].id,
+            quantity: 1,
+            salePrice: 79.9,
+            stockQuantity: 25,
+          },
+        ],
       },
       null
     );
 
     expect(listing.isSingleProduct).toBe(true);
+    expect(listing.imageUrls).toHaveLength(2);
     expect(listing.brand).toBe("TermoPro");
-    expect(listing.weightKg).toBe(0.42);
+    expect(listing.heightCm).toBe(25);
     expect(listing.totalProductCost).toBe(35);
 
     const ready = await listingService.setReadyStatus(

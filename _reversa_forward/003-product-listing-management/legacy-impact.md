@@ -28,3 +28,7 @@
 ## 4. Modificadas
 
 > Vazio — feature greenfield sem código ou regras de legado pré-existente modificadas.
+## 5. Atualização da Reabertura (`2026-12-15` — Migração `0004`)
+
+- **Arquivos adicionais/estendidos:** `prisma/migrations/0004_product_variants_and_listing_gallery/migration.sql` (`product_variants`, `variation_attributes`, `image_urls`, `is_kit`, `product_variant_id`, `sale_price` e `stock_quantity` por variação), `src/lib/storage/image-validation.ts`, `src/modules/management/*` e `src/components/management/*`.
+- **Delta funcional:** Inclusão de Variações/Opções de Produtos (formulário + planilha `sku_pai`), galeria ordenada de até 8 imagens por Anúncio (sem herança automática da imagem do Produto), seleção multi-variação (`2a`), kits permitindo repetir o mesmo Produto com variações diferentes e rótulos `Altura/Largura/Comprimento Embalagem (cm)`.

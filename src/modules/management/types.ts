@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { validateSafeImageUrl } from "@/lib/storage/object-storage";
+import { assertSafeImageUrl } from "@/lib/storage/image-validation";
+
+export const MAX_LISTING_IMAGES = 8;
 
 export type CatalogListingStatus =
   | "DRAFT"
@@ -9,6 +11,38 @@ export type CatalogListingStatus =
 export type ManagementItemSource = "OWN" | "DROPSHIPPING";
 
 export type DuplicateImportPolicy = "UPSERT" | "SKIP";
+
+export interface VariationAttributeDefinition {
+  name: string;
+  values: string[];
+}
+
+export interface ProductVariantRecord {
+  id: string;
+  productId: string;
+  userId: string;
+  variantSku: string;
+  label: string;
+  attributes: Record<string, string>;
+  costPrice: number | null;
+  extraCost: number | null;
+  imageUrl: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+}
+
+export interface PublicProductVariantDto {
+  id: string;
+  variantSku: string;
+  label: string;
+  attributes: Record<string, string>;
+  costPrice: number | null;
+  extraCost: number | null;
+  effectiveCostPrice: number;
+  effectiveExtraCost: number;
+  imageUrl: string | null;
+}
 
 export interface InternalProductRecord {
   id: string;
@@ -24,6 +58,8 @@ export interface InternalProductRecord {
   heightCm: number | null;
   widthCm: number | null;
   lengthCm: number | null;
+  variationAttributes: VariationAttributeDefinition[];
+  variants: ProductVariantRecord[];
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
@@ -42,6 +78,8 @@ export interface PublicInternalProductDto {
   heightCm: number | null;
   widthCm: number | null;
   lengthCm: number | null;
+  variationAttributes: VariationAttributeDefinition[];
+  variants: PublicProductVariantDto[];
   linkedListingsCount: number;
   createdAt: string;
   updatedAt: string;
@@ -52,13 +90,20 @@ export interface CatalogListingItemRecord {
   listingId: string;
   sourceType: ManagementItemSource;
   internalProductId: string | null;
+  productVariantId: string | null;
   dropshippingProductId: string | null;
   quantity: number;
+  salePrice: number | null;
+  stockQuantity: number | null;
   sortOrder: number;
 }
 
 export interface CatalogListingLinkedProductSummaryDto {
   id: string;
+  productVariantId: string | null;
+  variantSku: string | null;
+  variantLabel: string | null;
+  variantAttributes: Record<string, string> | null;
   sourceType: ManagementItemSource;
   internalSku: string | null;
   title: string;
@@ -66,6 +111,8 @@ export interface CatalogListingLinkedProductSummaryDto {
   costPrice: number;
   extraCost: number;
   quantity: number;
+  salePrice: number | null;
+  stockQuantity: number | null;
   brand: string | null;
   ncm: string | null;
   weightKg: number | null;
@@ -80,6 +127,8 @@ export interface CatalogListingRecord {
   title: string;
   description: string | null;
   imageUrl: string | null;
+  imageUrls: string[];
+  isKit: boolean;
   salePrice: number;
   stockQuantity: number;
   ownProductIds: string[];
@@ -102,6 +151,8 @@ export interface PublicCatalogListingDto {
   title: string;
   description: string | null;
   imageUrl: string | null;
+  imageUrls: string[];
+  isKit: boolean;
   salePrice: number;
   stockQuantity: number;
   ownProductIds: string[];
@@ -131,10 +182,12 @@ export interface PaginatedResult<T> {
 
 export interface SpreadsheetParsedRow {
   rowNumber: number;
+  rowType: "PRODUCT" | "VARIANT";
+  parentSku: string | null;
   internalSku: string;
   title: string;
-  costPrice: number;
-  extraCost: number;
+  costPrice: number | null;
+  extraCost: number | null;
   imageUrl: string | null;
   brand: string | null;
   ncm: string | null;
@@ -142,6 +195,7 @@ export interface SpreadsheetParsedRow {
   heightCm: number | null;
   widthCm: number | null;
   lengthCm: number | null;
+  attributes: Record<string, string> | null;
   existsForUser: boolean;
 }
 
@@ -196,6 +250,16 @@ export interface ManagementAuditLogInput {
   metadata?: Record<string, unknown>;
 }
 
+export interface ProductVariantInput {
+  id?: string;
+  variantSku: string;
+  label: string;
+  attributes: Record<string, string>;
+  costPrice: number | null;
+  extraCost: number | null;
+  imageUrl: string | null;
+}
+
 export interface CreateProductData {
   userId: string;
   internalSku: string;
@@ -209,6 +273,8 @@ export interface CreateProductData {
   heightCm: number | null;
   widthCm: number | null;
   lengthCm: number | null;
+  variationAttributes: VariationAttributeDefinition[];
+  variants: ProductVariantInput[];
 }
 
 export interface UpdateProductData {
@@ -223,6 +289,8 @@ export interface UpdateProductData {
   heightCm?: number | null;
   widthCm?: number | null;
   lengthCm?: number | null;
+  variationAttributes?: VariationAttributeDefinition[];
+  variants?: ProductVariantInput[];
 }
 
 export interface CreateListingData {
@@ -230,6 +298,8 @@ export interface CreateListingData {
   title: string;
   description: string | null;
   imageUrl: string | null;
+  imageUrls: string[];
+  isKit: boolean;
   salePrice: number;
   stockQuantity: number;
   ownProductIds: string[];
@@ -237,8 +307,11 @@ export interface CreateListingData {
   items: Array<{
     sourceType: ManagementItemSource;
     internalProductId: string | null;
+    productVariantId: string | null;
     dropshippingProductId: string | null;
     quantity: number;
+    salePrice: number | null;
+    stockQuantity: number | null;
     sortOrder: number;
   }>;
   brand: string | null;
@@ -254,6 +327,8 @@ export interface UpdateListingData {
   title?: string;
   description?: string | null;
   imageUrl?: string | null;
+  imageUrls?: string[];
+  isKit?: boolean;
   salePrice?: number;
   stockQuantity?: number;
   ownProductIds?: string[];
@@ -261,8 +336,11 @@ export interface UpdateListingData {
   items?: Array<{
     sourceType: ManagementItemSource;
     internalProductId: string | null;
+    productVariantId: string | null;
     dropshippingProductId: string | null;
     quantity: number;
+    salePrice: number | null;
+    stockQuantity: number | null;
     sortOrder: number;
   }>;
   brand?: string | null;
@@ -297,6 +375,10 @@ export interface ManagementRepository {
     userId: string,
     skus: string[]
   ): Promise<InternalProductRecord[]>;
+  findActiveVariantsBySkus(
+    userId: string,
+    skus: string[]
+  ): Promise<ProductVariantRecord[]>;
   countLinkedListingsForProduct(productId: string): Promise<number>;
   createProduct(data: CreateProductData): Promise<InternalProductRecord>;
   updateProduct(
@@ -307,10 +389,12 @@ export interface ManagementRepository {
   applyBulkProductImport(params: {
     userId: string;
     rows: Array<{
+      rowType: "PRODUCT" | "VARIANT";
+      parentSku: string | null;
       internalSku: string;
       title: string;
-      costPrice: number;
-      extraCost: number;
+      costPrice: number | null;
+      extraCost: number | null;
       imageUrl: string | null;
       brand: string | null;
       ncm: string | null;
@@ -318,6 +402,7 @@ export interface ManagementRepository {
       heightCm: number | null;
       widthCm: number | null;
       lengthCm: number | null;
+      attributes: Record<string, string> | null;
     }>;
     duplicatePolicy: DuplicateImportPolicy;
   }): Promise<SpreadsheetImportConfirmResult>;
@@ -358,7 +443,7 @@ const optionalSafeImageUrl = z
     const trimmed = val.trim();
     if (!trimmed) return null;
     try {
-      return validateSafeImageUrl(trimmed);
+      return assertSafeImageUrl(trimmed);
     } catch (err) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -369,12 +454,52 @@ const optionalSafeImageUrl = z
     }
   });
 
+const safeImageUrlItem = z.string().transform((val, ctx) => {
+  const trimmed = val.trim();
+  if (!trimmed) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "URL da imagem não pode ser vazia.",
+    });
+    return z.NEVER;
+  }
+  try {
+    return assertSafeImageUrl(trimmed);
+  } catch (err) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: err instanceof Error ? err.message : "URL de imagem inválida.",
+    });
+    return z.NEVER;
+  }
+});
+
 const nonNegativeMoney = (label: string) =>
   z.coerce
     .number({ invalid_type_error: `${label} deve ser um número válido.` })
     .finite(`${label} deve ser finito.`)
     .min(0, `${label} deve ser maior ou igual a zero.`)
     .transform((val) => Math.round(val * 100) / 100);
+
+const optionalNonNegativeMoney = (label: string) =>
+  z
+    .union([z.number(), z.string(), z.null(), z.undefined()])
+    .transform((val, ctx) => {
+      if (val === null || val === undefined) return null;
+      if (typeof val === "string" && val.trim() === "") return null;
+      const num =
+        typeof val === "string"
+          ? Number(val.trim().replace(",", "."))
+          : val;
+      if (!Number.isFinite(num) || num < 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `${label} deve ser maior ou igual a zero.`,
+        });
+        return z.NEVER;
+      }
+      return Math.round(num * 100) / 100;
+    });
 
 const optionalPositiveMeasure = (label: string, decimals: 2 | 3) =>
   z
@@ -397,6 +522,32 @@ const optionalPositiveMeasure = (label: string, decimals: 2 | 3) =>
       return Math.round(num * factor) / factor;
     });
 
+export const variationAttributeDefinitionSchema = z.object({
+  name: z.string().trim().min(1, "Nome do atributo obrigatório.").max(60),
+  values: z
+    .array(z.string().trim().min(1).max(60))
+    .min(1, "Informe ao menos um valor para o atributo.")
+    .max(50),
+});
+
+export const productVariantInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  variantSku: z
+    .string({ required_error: "SKU da variação é obrigatório." })
+    .trim()
+    .min(1, "SKU da variação é obrigatório.")
+    .max(80, "SKU da variação deve ter no máximo 80 caracteres."),
+  label: z.string().trim().max(150).optional(),
+  attributes: z
+    .record(z.string().trim().min(1), z.string().trim().min(1))
+    .refine((obj) => Object.keys(obj).length > 0, {
+      message: "Informe os atributos da variação.",
+    }),
+  costPrice: optionalNonNegativeMoney("Preço de custo da variação"),
+  extraCost: optionalNonNegativeMoney("Custo extra da variação"),
+  imageUrl: optionalSafeImageUrl,
+});
+
 export const createProductSchema = z.object({
   internalSku: z
     .string({ required_error: "SKU Interno é obrigatório." })
@@ -412,7 +563,11 @@ export const createProductSchema = z.object({
   extraCost: z
     .union([z.number(), z.string(), z.null(), z.undefined()])
     .transform((val, ctx) => {
-      if (val === null || val === undefined || (typeof val === "string" && val.trim() === "")) {
+      if (
+        val === null ||
+        val === undefined ||
+        (typeof val === "string" && val.trim() === "")
+      ) {
         return 0;
       }
       const num =
@@ -430,24 +585,60 @@ export const createProductSchema = z.object({
   brand: optionalTrimmedString(120),
   ncm: optionalTrimmedString(20),
   weightKg: optionalPositiveMeasure("Peso (kg)", 3),
-  heightCm: optionalPositiveMeasure("Altura (cm)", 2),
-  widthCm: optionalPositiveMeasure("Largura (cm)", 2),
-  lengthCm: optionalPositiveMeasure("Comprimento (cm)", 2),
+  heightCm: optionalPositiveMeasure("Altura Embalagem (cm)", 2),
+  widthCm: optionalPositiveMeasure("Largura Embalagem (cm)", 2),
+  lengthCm: optionalPositiveMeasure("Comprimento Embalagem (cm)", 2),
+  variationAttributes: z
+    .array(variationAttributeDefinitionSchema)
+    .max(10, "Máximo de 10 eixos de variação.")
+    .default([]),
+  variants: z
+    .array(productVariantInputSchema)
+    .max(200, "Máximo de 200 variações por produto.")
+    .default([]),
 });
 
-export const updateProductSchema = createProductSchema.partial().refine(
-  (obj) => Object.keys(obj).length > 0,
-  { message: "Informe ao menos um campo para atualizar." }
-);
+export const updateProductSchema = createProductSchema
+  .partial()
+  .refine((obj) => Object.keys(obj).length > 0, {
+    message: "Informe ao menos um campo para atualizar.",
+  });
 
 export const listingOwnItemInputSchema = z.object({
   productId: z.string().uuid("Identificador de produto inválido."),
+  productVariantId: z
+    .string()
+    .uuid("Identificador de variação inválido.")
+    .nullable()
+    .optional(),
   quantity: z.coerce
     .number()
     .int("Quantidade deve ser inteira.")
     .min(1, "Quantidade mínima por item é 1.")
     .max(999, "Quantidade máxima por item é 999.")
     .default(1),
+  salePrice: optionalNonNegativeMoney("Preço de venda da variação"),
+  stockQuantity: z
+    .union([z.number(), z.string(), z.null(), z.undefined()])
+    .transform((val, ctx) => {
+      if (
+        val === null ||
+        val === undefined ||
+        (typeof val === "string" && val.trim() === "")
+      ) {
+        return null;
+      }
+      const num = typeof val === "string" ? Number(val.trim()) : val;
+      if (!Number.isInteger(num) || num < 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Estoque da variação deve ser um inteiro >= 0.",
+        });
+        return z.NEVER;
+      }
+      return num;
+    })
+    .optional(),
 });
 
 export const createListingSchema = z.object({
@@ -458,49 +649,99 @@ export const createListingSchema = z.object({
     .max(255, "Título do anúncio deve ter no máximo 255 caracteres."),
   description: optionalTrimmedString(5000),
   imageUrl: optionalSafeImageUrl,
-  salePrice: nonNegativeMoney("Preço de venda"),
+  imageUrls: z
+    .array(safeImageUrlItem)
+    .max(
+      MAX_LISTING_IMAGES,
+      `Cada anúncio pode ter no máximo ${MAX_LISTING_IMAGES} imagens.`
+    )
+    .optional(),
+  isKit: z.boolean().optional(),
+  salePrice: nonNegativeMoney("Preço de venda").default(0),
   stockQuantity: z.coerce
     .number({ invalid_type_error: "Estoque deve ser um número inteiro." })
     .int("Estoque deve ser um número inteiro.")
-    .min(0, "Estoque deve ser maior ou igual a zero."),
+    .min(0, "Estoque deve ser maior ou igual a zero.")
+    .default(0),
   ownProducts: z
     .array(listingOwnItemInputSchema)
     .min(1, "Selecione ao menos 1 produto próprio para criar o anúncio."),
   dropshippingProductIds: z
     .array(z.string().uuid())
-    .max(0, "Seleção de produtos de dropshipping será liberada após o módulo Dropshipping.")
+    .max(
+      0,
+      "Seleção de produtos de dropshipping será liberada após o módulo Dropshipping."
+    )
     .default([]),
   brand: optionalTrimmedString(120),
   ncm: optionalTrimmedString(20),
   weightKg: optionalPositiveMeasure("Peso (kg)", 3),
-  heightCm: optionalPositiveMeasure("Altura (cm)", 2),
-  widthCm: optionalPositiveMeasure("Largura (cm)", 2),
-  lengthCm: optionalPositiveMeasure("Comprimento (cm)", 2),
+  heightCm: optionalPositiveMeasure("Altura Embalagem (cm)", 2),
+  widthCm: optionalPositiveMeasure("Largura Embalagem (cm)", 2),
+  lengthCm: optionalPositiveMeasure("Comprimento Embalagem (cm)", 2),
   syncSingleProductAttributes: z.boolean().optional(),
 });
 
-export const updateListingSchema = createListingSchema.partial().refine(
-  (obj) => Object.keys(obj).length > 0,
-  { message: "Informe ao menos um campo para atualizar o anúncio." }
-);
+export const updateListingSchema = createListingSchema
+  .partial()
+  .refine((obj) => Object.keys(obj).length > 0, {
+    message: "Informe ao menos um campo para atualizar o anúncio.",
+  });
 
 export const listingReadySchema = z.object({
   status: z.enum(["DRAFT", "READY_FOR_INTEGRATION"]),
 });
 
-export const importRowSchema = z.object({
-  internalSku: z.string().trim().min(1).max(80),
-  title: z.string().trim().min(1).max(255),
-  costPrice: nonNegativeMoney("Preço de custo"),
-  extraCost: nonNegativeMoney("Custo extra").default(0),
-  imageUrl: optionalSafeImageUrl,
-  brand: optionalTrimmedString(120),
-  ncm: optionalTrimmedString(20),
-  weightKg: optionalPositiveMeasure("Peso (kg)", 3),
-  heightCm: optionalPositiveMeasure("Altura (cm)", 2),
-  widthCm: optionalPositiveMeasure("Largura (cm)", 2),
-  lengthCm: optionalPositiveMeasure("Comprimento (cm)", 2),
-});
+export const importRowSchema = z
+  .object({
+    rowType: z.enum(["PRODUCT", "VARIANT"]).default("PRODUCT"),
+    parentSku: optionalTrimmedString(80),
+    internalSku: z.string().trim().min(1).max(80),
+    title: z.string().trim().max(255).default(""),
+    costPrice: optionalNonNegativeMoney("Preço de custo"),
+    extraCost: optionalNonNegativeMoney("Custo extra"),
+    imageUrl: optionalSafeImageUrl,
+    brand: optionalTrimmedString(120),
+    ncm: optionalTrimmedString(20),
+    weightKg: optionalPositiveMeasure("Peso (kg)", 3),
+    heightCm: optionalPositiveMeasure("Altura Embalagem (cm)", 2),
+    widthCm: optionalPositiveMeasure("Largura Embalagem (cm)", 2),
+    lengthCm: optionalPositiveMeasure("Comprimento Embalagem (cm)", 2),
+    attributes: z
+      .record(z.string().trim().min(1), z.string().trim().min(1))
+      .nullable()
+      .default(null),
+  })
+  .superRefine((row, ctx) => {
+    if (row.rowType === "PRODUCT") {
+      if (!row.title.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Título obrigatório.",
+        });
+      }
+      if (row.costPrice === null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Preço de custo obrigatório.",
+        });
+      }
+    } else {
+      if (!row.parentSku) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "sku_pai obrigatório para variação.",
+        });
+      }
+      if (!row.attributes || Object.keys(row.attributes).length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            "variacao_atributos obrigatório para variação (ex.: Cor=Preto;Tamanho=P).",
+        });
+      }
+    }
+  });
 
 export const confirmImportSchema = z.object({
   duplicatePolicy: z.enum(["UPSERT", "SKIP"]),
@@ -527,9 +768,6 @@ export const listQuerySchema = z.object({
 
 const DANGEROUS_FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
 
-/**
- * Neutraliza prefixos de formula injection em células textuais de planilhas.
- */
 export function sanitizeSpreadsheetTextCell(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
@@ -539,9 +777,6 @@ export function sanitizeSpreadsheetTextCell(raw: string): string {
   return trimmed;
 }
 
-/**
- * Protege célula textual na exportação de planilha modelo CSV/XLSX.
- */
 export function escapeFormulaCellForExport(raw: string): string {
   if (DANGEROUS_FORMULA_PREFIX_RE.test(raw)) {
     return `'${raw}`;
@@ -549,10 +784,36 @@ export function escapeFormulaCellForExport(raw: string): string {
   return raw;
 }
 
+export function normalizeListingImageUrls(
+  imageUrls?: string[] | null,
+  imageUrl?: string | null
+): string[] {
+  if (imageUrls && imageUrls.length > 0) {
+    return Array.from(new Set(imageUrls)).slice(0, MAX_LISTING_IMAGES);
+  }
+  if (imageUrl && imageUrl.trim().length > 0) {
+    return [imageUrl.trim()];
+  }
+  return [];
+}
+
+export function formatVariantLabel(
+  attributes: Record<string, string>,
+  explicitLabel?: string | null
+): string {
+  const trimmed = explicitLabel?.trim();
+  if (trimmed) return trimmed;
+  return Object.values(attributes).join(" / ");
+}
+
 export function resolveListingAttributes(params: {
-  products: Array<InternalProductRecord & { quantity: number }>;
+  isKit: boolean;
+  products: Array<{
+    product: InternalProductRecord;
+    variant: ProductVariantRecord | null;
+    quantity: number;
+  }>;
   input: {
-    imageUrl?: string | null;
     brand?: string | null;
     ncm?: string | null;
     weightKg?: number | null;
@@ -563,7 +824,6 @@ export function resolveListingAttributes(params: {
 }): {
   isSingleProduct: boolean;
   inheritedFromProductId: string | null;
-  imageUrl: string | null;
   brand: string | null;
   ncm: string | null;
   weightKg: number | null;
@@ -572,24 +832,32 @@ export function resolveListingAttributes(params: {
   lengthCm: number | null;
   totalProductCost: number;
 } {
-  const totalProductCost =
-    Math.round(
-      params.products.reduce(
-        (acc, p) => acc + (p.costPrice + p.extraCost) * p.quantity,
-        0
-      ) * 100
-    ) / 100;
+  const distinctProductIds = Array.from(
+    new Set(params.products.map((p) => p.product.id))
+  );
 
-  // Regra de herança: exatamente 1 produto único vinculado (com quantidade 1 ou única entrada de produto)
+  // Anúncio unitário (1 único produto pai sem modo kit e cada item com qtd 1) herda características do Produto pai.
+  // Kits (>1 produtos ou múltiplas variações no mesmo pacote como kit de 3 camisetas) usam preenchimento no Anúncio.
   const isSingleProduct =
-    params.products.length === 1 && params.products[0].quantity === 1;
+    !params.isKit &&
+    distinctProductIds.length === 1 &&
+    params.products.every((p) => p.quantity === 1);
+
+  const unitCosts = params.products.map((item) => {
+    const cost = item.variant?.costPrice ?? item.product.costPrice;
+    const extra = item.variant?.extraCost ?? item.product.extraCost;
+    return (cost + extra) * item.quantity;
+  });
+
+  const totalProductCost = isSingleProduct && params.products.length > 1
+    ? Math.round(Math.min(...unitCosts) * 100) / 100
+    : Math.round(unitCosts.reduce((acc, c) => acc + c, 0) * 100) / 100;
 
   if (isSingleProduct) {
-    const single = params.products[0];
+    const single = params.products[0].product;
     return {
       isSingleProduct: true,
       inheritedFromProductId: single.id,
-      imageUrl: params.input.imageUrl ?? single.imageUrl ?? null,
       brand: params.input.brand ?? single.brand ?? null,
       ncm: params.input.ncm ?? single.ncm ?? null,
       weightKg: params.input.weightKg ?? single.weightKg ?? null,
@@ -603,7 +871,6 @@ export function resolveListingAttributes(params: {
   return {
     isSingleProduct: false,
     inheritedFromProductId: null,
-    imageUrl: params.input.imageUrl ?? null,
     brand: params.input.brand ?? null,
     ncm: params.input.ncm ?? null,
     weightKg: params.input.weightKg ?? null,
@@ -611,6 +878,23 @@ export function resolveListingAttributes(params: {
     widthCm: params.input.widthCm ?? null,
     lengthCm: params.input.lengthCm ?? null,
     totalProductCost,
+  };
+}
+
+export function toPublicVariantDto(
+  variant: ProductVariantRecord,
+  parentProduct: Pick<InternalProductRecord, "costPrice" | "extraCost">
+): PublicProductVariantDto {
+  return {
+    id: variant.id,
+    variantSku: variant.variantSku,
+    label: variant.label,
+    attributes: variant.attributes,
+    costPrice: variant.costPrice,
+    extraCost: variant.extraCost,
+    effectiveCostPrice: variant.costPrice ?? parentProduct.costPrice,
+    effectiveExtraCost: variant.extraCost ?? parentProduct.extraCost,
+    imageUrl: variant.imageUrl,
   };
 }
 
@@ -631,6 +915,8 @@ export function toPublicInternalProductDto(
     heightCm: record.heightCm,
     widthCm: record.widthCm,
     lengthCm: record.lengthCm,
+    variationAttributes: record.variationAttributes,
+    variants: record.variants.map((v) => toPublicVariantDto(v, record)),
     linkedListingsCount,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),

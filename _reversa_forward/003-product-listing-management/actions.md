@@ -8,7 +8,7 @@
 
 | Métrica | Valor |
 |---------|-------|
-| Total de ações | 34 |
+| Total de ações | 46 |
 | Paralelizáveis (`[//]`) | 26 |
 | Maior cadeia de dependência | 10 |
 
@@ -70,6 +70,24 @@
 | T032 | Aplicar migração `0003_product_listing_management` no PostgreSQL configurado e validar `prisma migrate status` | T005 | `[//]` | `prisma/migrations/0003_product_listing_management/migration.sql` | 🟢 | [X] |
 | T033 | Executar suíte completa de verificação (`npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run build`) | T006, T007, T008, T009, T010, T031, T032 | - | `tests/integration/management-api.test.ts` | 🟢 | [X] |
 | T034 | Atualizar `onboarding.md` com resultados finais de verificação | T033 | - | `_reversa_forward/003-product-listing-management/onboarding.md` | 🟢 | [X] |
+
+
+## Fase 6, Reabertura (Variações, Galeria 8 Imagens e Embalagem)
+
+| ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
+|----|-----------|--------------|-------------|--------------|-------------|--------|
+| T035 | Adicionar `ProductVariant`, `variationAttributes`, `imageUrls`, `isKit` e campos de variação em `prisma/schema.prisma` | T003 | `[//]` | `prisma/schema.prisma` | 🟢 | [X] |
+| T036 | Gerar e aplicar migração `0004_product_variants_and_listing_gallery` com índice parcial único `product_variants_active_sku_uniq` | T035 | - | `prisma/migrations/0004_product_variants_and_listing_gallery/migration.sql` | 🟢 | [X] |
+| T037 | Estender `src/modules/management/types.ts` com tipos/schemas Zod de `ProductVariant`, galeria até 8 imagens (`imageUrls`), `isKit` e preço/estoque por variação | T035 | `[//]` | `src/modules/management/types.ts` | 🟢 | [X] |
+| T038 | Atualizar `PrismaManagementRepository` e `InMemoryManagementRepository` para persistir variantes, `imageUrls` e itens de anúncio com `productVariantId`/preço/estoque | T036, T037 | `[//]` | `src/modules/management/prisma-management.repository.ts` | 🟢 | [X] |
+| T039 | Atualizar `ProductService` e `ListingService` (CRUD de variantes, unicidade SKU entre produtos/variantes, `2a` preço/estoque por variação e kit multi-variação do mesmo produto) | T038 | - | `src/modules/management/listing.service.ts` | 🟢 | [X] |
+| T040 | Atualizar `ProductImportService` para template e importação de linhas filhas via `sku_pai` e `variacao_atributos` (`3c`) | T038 | - | `src/modules/management/product-import.service.ts` | 🟢 | [X] |
+| T041 | Atualizar testes unitários e de integração cobrindo variações no produto, importação `sku_pai`, galeria 8 imagens e kit multi-variação | T039, T040 | - | `tests/unit/management-listings.test.ts` | 🟢 | [X] |
+| T042 | Atualizar `ProductFormModal.tsx` (construtor de Variações/Opções + rótulos `Altura/Largura/Comprimento Embalagem (cm)`) e `ProductImportModal.tsx` | T039, T040 | `[//]` | `src/components/management/ProductFormModal.tsx` | 🟢 | [X] |
+| T043 | Atualizar `ListingFormModal.tsx` (galeria até 8 imagens sem herdar do produto, seleção de variações com preço/estoque individual, produto sempre visível para kits com variações diferentes e rótulos `Embalagem (cm)`) | T039 | `[//]` | `src/components/management/ListingFormModal.tsx` | 🟢 | [X] |
+| T044 | Atualizar `ProductsManagementClient.tsx` e `ListingsManagementClient.tsx` para exibir resumo de variações e galeria na listagem | T042, T043 | - | `src/components/management/ListingsManagementClient.tsx` | 🟢 | [X] |
+| T045 | Executar verificação completa (`npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run build`) após a reabertura | T041, T044 | - | `tests/integration/management-api.test.ts` | 🟢 | [X] |
+| T046 | Atualizar `legacy-impact.md`, `regression-watch.md`, `onboarding.md` e acrescentar `## Atualização 2026-12-15` ao adendo `003-product-listing-management.md` | T045 | - | `_reversa_sdd/addenda/003-product-listing-management.md` | 🟢 | [X] |
 
 ## Notas de execução
 

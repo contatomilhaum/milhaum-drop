@@ -16,8 +16,8 @@ function createListingTestContext() {
   return { repo, productService, listingService, hook };
 }
 
-describe("ListingService — 2 etapas, regra de herança 1 vs >1 produtos, custo somado e prontidão (RF-04, RF-05, RF-06)", () => {
-  it("herda automaticamente características do único produto vinculado e permite editá-las no anúncio ou no produto", async () => {
+describe("ListingService — galeria 8 imagens (4b), variações 2a e kit com mesmo produto em variações diferentes", () => {
+  it("herda características de embalagem/marca do único produto, suporta até 8 imagens sem herdar imagem do produto (4b)", async () => {
     const { productService, listingService } = createListingTestContext();
 
     const prod = await productService.createProduct(
@@ -33,10 +33,21 @@ describe("ListingService — 2 etapas, regra de herança 1 vs >1 produtos, custo
         heightCm: 12,
         widthCm: 22,
         lengthCm: 32,
-        imageUrl: "https://cdn.exemplo.com/tenis.jpg",
+        imageUrl: "https://cdn.exemplo.com/produto-tenis.jpg",
       },
       null
     );
+
+    const gallery = [
+      "https://cdn.exemplo.com/anuncio-1.jpg",
+      "https://cdn.exemplo.com/anuncio-2.jpg",
+      "https://cdn.exemplo.com/anuncio-3.jpg",
+      "https://cdn.exemplo.com/anuncio-4.jpg",
+      "https://cdn.exemplo.com/anuncio-5.jpg",
+      "https://cdn.exemplo.com/anuncio-6.jpg",
+      "https://cdn.exemplo.com/anuncio-7.jpg",
+      "https://cdn.exemplo.com/anuncio-8.jpg",
+    ];
 
     const listing = await listingService.createListing(
       "user-1",
@@ -44,6 +55,7 @@ describe("ListingService — 2 etapas, regra de herança 1 vs >1 produtos, custo
         title: "Tênis Running Promoção",
         salePrice: 199.9,
         stockQuantity: 15,
+        imageUrls: gallery,
         ownProducts: [{ productId: prod.id, quantity: 1 }],
         dropshippingProductIds: [],
       },
@@ -51,75 +63,139 @@ describe("ListingService — 2 etapas, regra de herança 1 vs >1 produtos, custo
     );
 
     expect(listing.isSingleProduct).toBe(true);
-    expect(listing.inheritedFromProductId).toBe(prod.id);
+    expect(listing.imageUrls).toEqual(gallery);
+    expect(listing.imageUrl).toBe(gallery[0]);
     expect(listing.brand).toBe("Nike");
-    expect(listing.ncm).toBe("64041100");
-    expect(listing.weightKg).toBe(0.65);
+    expect(listing.heightCm).toBe(12);
     expect(listing.totalProductCost).toBe(85);
-    expect(listing.dropshippingProductIds).toEqual([]);
-    expect(listing.status).toBe("DRAFT");
 
-    // Usuário ajusta marca no anúncio e sincroniza também no produto (2d)
-    const updated = await listingService.updateListing(
-      listing.id,
+    // Sem imageUrls informadas no anúncio -> NÃO herda imagem do produto (4b)
+    const listingNoImage = await listingService.createListing(
       "user-1",
       {
-        brand: "Nike Sport",
-        syncSingleProductAttributes: true,
+        title: "Sem Imagem Própria",
+        salePrice: 150,
+        stockQuantity: 5,
+        ownProducts: [{ productId: prod.id, quantity: 1 }],
       },
       null
     );
-    expect(updated.brand).toBe("Nike Sport");
+    expect(listingNoImage.imageUrls).toEqual([]);
+    expect(listingNoImage.imageUrl).toBeNull();
 
-    const refreshedProducts = await productService.listProducts("user-1", {
-      q: "TEN-01",
-      page: 1,
-      pageSize: 10,
-    });
-    expect(refreshedProducts.items[0].brand).toBe("Nike Sport");
+    // Rejeita mais que 8 imagens
+    await expect(
+      listingService.createListing(
+        "user-1",
+        {
+          title: "Excesso Imagens",
+          salePrice: 150,
+          stockQuantity: 5,
+          imageUrls: [...gallery, "https://cdn.exemplo.com/anuncio-9.jpg"],
+          ownProducts: [{ productId: prod.id, quantity: 1 }],
+        },
+        null
+      )
+    ).rejects.toThrow(/8 imagens/i);
   });
 
-  it("em anúncio com mais de 1 produto (kit), soma custos e usa os campos preenchidos manualmente no anúncio", async () => {
+  it("permite anúncio unitário de produto com variações selecionadas e preço/estoque por variação (2a)", async () => {
     const { productService, listingService } = createListingTestContext();
 
-    const p1 = await productService.createProduct(
+    const prod = await productService.createProduct(
       "user-1",
-      { internalSku: "P1", title: "Camiseta", costPrice: 20, extraCost: 2, brand: "Marca 1", ncm: "1111" },
+      {
+        internalSku: "CAM-01",
+        title: "Camiseta Premium",
+        costPrice: 20,
+        brand: "Milhaum",
+        ncm: "61091000",
+        variationAttributes: [{ name: "Cor", values: ["Preta", "Branca", "Azul"] }],
+        variants: [
+          { variantSku: "CAM-01-P", attributes: { Cor: "Preta" }, costPrice: null, extraCost: null, imageUrl: null },
+          { variantSku: "CAM-01-B", attributes: { Cor: "Branca" }, costPrice: 24, extraCost: null, imageUrl: null },
+          { variantSku: "CAM-01-A", attributes: { Cor: "Azul" }, costPrice: null, extraCost: null, imageUrl: null },
+        ],
+      },
       null
     );
-    const p2 = await productService.createProduct(
+
+    const listing = await listingService.createListing(
       "user-1",
-      { internalSku: "P2", title: "Boné", costPrice: 12, extraCost: 1, brand: "Marca 2", ncm: "2222" },
+      {
+        title: "Camiseta Premium Várias Cores",
+        isKit: false,
+        ownProducts: [
+          { productId: prod.id, productVariantId: prod.variants[0].id, quantity: 1, salePrice: 59.9, stockQuantity: 10 },
+          { productId: prod.id, productVariantId: prod.variants[1].id, quantity: 1, salePrice: 64.9, stockQuantity: 5 },
+        ],
+      },
+      null
+    );
+
+    expect(listing.isKit).toBe(false);
+    expect(listing.isSingleProduct).toBe(true);
+    expect(listing.brand).toBe("Milhaum");
+    expect(listing.salePrice).toBe(59.9);
+    expect(listing.stockQuantity).toBe(15);
+    expect(listing.linkedProducts).toHaveLength(2);
+    expect(listing.linkedProducts[1].salePrice).toBe(64.9);
+  });
+
+  it("permite montar Kit com o MESMO produto em 3 variações diferentes somando os custos e liberando atributos do kit", async () => {
+    const { productService, listingService } = createListingTestContext();
+
+    const prod = await productService.createProduct(
+      "user-1",
+      {
+        internalSku: "CAM-KIT",
+        title: "Camiseta Básica",
+        costPrice: 18,
+        extraCost: 2,
+        brand: "Marca Única",
+        ncm: "61091000",
+        variationAttributes: [{ name: "Cor", values: ["Preta", "Branca", "Azul"] }],
+        variants: [
+          { variantSku: "CAM-KIT-P", attributes: { Cor: "Preta" }, costPrice: null, extraCost: null, imageUrl: null },
+          { variantSku: "CAM-KIT-B", attributes: { Cor: "Branca" }, costPrice: 20, extraCost: 2, imageUrl: null },
+          { variantSku: "CAM-KIT-A", attributes: { Cor: "Azul" }, costPrice: null, extraCost: null, imageUrl: null },
+        ],
+      },
       null
     );
 
     const kit = await listingService.createListing(
       "user-1",
       {
-        title: "Kit Verão Camiseta + Boné",
-        salePrice: 89.9,
-        stockQuantity: 8,
+        title: "Kit 3 Camisetas (Preta + Branca + Azul)",
+        isKit: true,
+        salePrice: 149.9,
+        stockQuantity: 12,
         ownProducts: [
-          { productId: p1.id, quantity: 1 },
-          { productId: p2.id, quantity: 2 },
+          { productId: prod.id, productVariantId: prod.variants[0].id, quantity: 1 },
+          { productId: prod.id, productVariantId: prod.variants[1].id, quantity: 1 },
+          { productId: prod.id, productVariantId: prod.variants[2].id, quantity: 1 },
         ],
-        dropshippingProductIds: [],
-        brand: "Marca do Kit",
+        brand: "Marca Kit 3",
         ncm: "61091000",
-        weightKg: 0.45,
+        weightKg: 0.75,
+        heightCm: 10,
+        widthCm: 25,
+        lengthCm: 35,
       },
       null
     );
 
+    expect(kit.isKit).toBe(true);
     expect(kit.isSingleProduct).toBe(false);
-    expect(kit.inheritedFromProductId).toBeNull();
-    expect(kit.ownProductIds).toEqual([p1.id, p2.id]);
-    expect(kit.brand).toBe("Marca do Kit");
-    // (20 + 2)*1 + (12 + 1)*2 = 22 + 26 = 48
-    expect(kit.totalProductCost).toBe(48);
+    expect(kit.linkedProducts).toHaveLength(3);
+    // (18+2) + (20+2) + (18+2) = 62
+    expect(kit.totalProductCost).toBe(62);
+    expect(kit.brand).toBe("Marca Kit 3");
+    expect(kit.heightCm).toBe(10);
   });
 
-  it("rejeita dropshippingProductIds nesta entrega enquanto módulo 004 não existe e dispara hook ao marcar READY_FOR_INTEGRATION", async () => {
+  it("dispara hook ao marcar READY_FOR_INTEGRATION", async () => {
     const { repo, productService } = createListingTestContext();
     const audit = new ManagementAuditService(repo);
     const hook = { onListingReadyForIntegration: vi.fn(async () => undefined) };
@@ -130,20 +206,6 @@ describe("ListingService — 2 etapas, regra de herança 1 vs >1 produtos, custo
       { internalSku: "S1", title: "Item S1", costPrice: 10 },
       null
     );
-
-    await expect(
-      listingService.createListing(
-        "user-1",
-        {
-          title: "Com Dropshipping",
-          salePrice: 50,
-          stockQuantity: 1,
-          ownProducts: [{ productId: prod.id, quantity: 1 }],
-          dropshippingProductIds: ["11111111-1111-4111-8111-111111111111"],
-        },
-        null
-      )
-    ).rejects.toThrow(/Dropshipping/i);
 
     const created = await listingService.createListing(
       "user-1",

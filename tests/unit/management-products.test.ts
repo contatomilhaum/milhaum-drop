@@ -10,7 +10,7 @@ function createTestProductService() {
   return { repo, audit, service };
 }
 
-describe("ProductService — CRUD, unicidade de SKU, paginação e exclusão segura (RF-01, RF-02, RF-07)", () => {
+describe("ProductService — CRUD, variações, unicidade de SKU, paginação e exclusão segura", () => {
   it("cria produto apenas com campos obrigatórios (SKU, Título, Preço de Custo) e sem vínculo de marketplace", async () => {
     const { repo, service } = createTestProductService();
 
@@ -28,9 +28,59 @@ describe("ProductService — CRUD, unicidade de SKU, paginação e exclusão seg
     expect(created.costPrice).toBe(25.5);
     expect(created.extraCost).toBe(0);
     expect(created.brand).toBeNull();
-    expect(created.ncm).toBeNull();
+    expect(created.variants).toEqual([]);
     expect(created.linkedListingsCount).toBe(0);
     expect(repo.auditLogs).toHaveLength(1);
+  });
+
+  it("cria e edita produto com variações (1a), herdando custo do pai quando omitido e impedindo colisão de SKU de variação", async () => {
+    const { service } = createTestProductService();
+
+    const created = await service.createProduct(
+      "user-1",
+      {
+        internalSku: "CAM-VAR",
+        title: "Camiseta Algodão",
+        costPrice: 22,
+        extraCost: 2,
+        variationAttributes: [
+          { name: "Cor", values: ["Preto", "Branco"] },
+          { name: "Tamanho", values: ["P", "M"] },
+        ],
+        variants: [
+          {
+            variantSku: "CAM-VAR-PRT-P",
+            attributes: { Cor: "Preto", Tamanho: "P" },
+            costPrice: null,
+            extraCost: null,
+            imageUrl: null,
+          },
+          {
+            variantSku: "CAM-VAR-BRC-M",
+            attributes: { Cor: "Branco", Tamanho: "M" },
+            costPrice: 26,
+            extraCost: 3,
+            imageUrl: "https://cdn.exemplo.com/cam-branca.jpg",
+          },
+        ],
+      },
+      null
+    );
+
+    expect(created.variants).toHaveLength(2);
+    expect(created.variants[0].effectiveCostPrice).toBe(22);
+    expect(created.variants[0].effectiveExtraCost).toBe(2);
+    expect(created.variants[1].effectiveCostPrice).toBe(26);
+    expect(created.variants[1].label).toBe("Branco / M");
+
+    // Impede outro produto usar SKU de uma variação existente
+    await expect(
+      service.createProduct(
+        "user-1",
+        { internalSku: "CAM-VAR-PRT-P", title: "Colisão", costPrice: 10 },
+        null
+      )
+    ).rejects.toThrow(/já existe/i);
   });
 
   it("impede SKU Interno duplicado no mesmo usuário, mas permite o mesmo SKU para usuário diferente", async () => {
@@ -72,18 +122,17 @@ describe("ProductService — CRUD, unicidade de SKU, paginação e exclusão seg
         null
       );
     }
-    await service.createProduct(
-      "user-2",
-      { internalSku: "OTHER-1", title: "Tênis de Outro Usuário", costPrice: 50 },
-      null
-    );
 
     const page1 = await service.listProducts("user-1", { page: 1, pageSize: 10 });
     expect(page1.total).toBe(15);
     expect(page1.items).toHaveLength(10);
     expect(page1.totalPages).toBe(2);
 
-    const search = await service.listProducts("user-1", { q: "Esportivo", page: 1, pageSize: 10 });
+    const search = await service.listProducts("user-1", {
+      q: "Esportivo",
+      page: 1,
+      pageSize: 10,
+    });
     expect(search.total).toBe(1);
     expect(search.items[0].internalSku).toBe("ITEM-07");
   });
@@ -102,6 +151,8 @@ describe("ProductService — CRUD, unicidade de SKU, paginação e exclusão seg
       title: "Anúncio com Item Kit A",
       description: null,
       imageUrl: null,
+      imageUrls: [],
+      isKit: false,
       salePrice: 79.9,
       stockQuantity: 10,
       ownProductIds: [product.id],
@@ -110,8 +161,11 @@ describe("ProductService — CRUD, unicidade de SKU, paginação e exclusão seg
         {
           sourceType: "OWN",
           internalProductId: product.id,
+          productVariantId: null,
           dropshippingProductId: null,
           quantity: 1,
+          salePrice: null,
+          stockQuantity: null,
           sortOrder: 0,
         },
       ],

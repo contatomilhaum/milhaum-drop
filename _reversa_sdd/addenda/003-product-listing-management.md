@@ -32,3 +32,11 @@ Foi entregue o módulo **Gerenciamento** (`Products` e `Listings`) do **milhaum*
 - `_reversa_forward/003-product-listing-management/regression-watch.md`
 - `_reversa_forward/003-product-listing-management/requirements.md`
 - `_reversa_forward/003-product-listing-management/progress.jsonl`
+## Atualização 2026-12-15
+
+Após a entrega inicial, a feature `003-product-listing-management` foi reaberta e estendida (ações `T035`–`T046`, migração `0004_product_variants_and_listing_gallery` aplicada no PostgreSQL Neon):
+
+- **Variações/Opções de Produtos (`1a`, `2a`, `3c`):** Adicionada tabela `product_variants` (com `variant_sku` único por usuário via índice parcial único `product_variants_active_sku_uniq`, atributos JSONB, custo/custo extra opcionais herdando do pai e imagem própria) e campo `variation_attributes` em `internal_products`. O importador `.xlsx`/`.csv` passou a aceitar linhas filhas por `sku_pai` e `variacao_atributos`. Na criação de Anúncios, o usuário pode selecionar variações com preço de venda e estoque individuais (`is_kit = false`) ou repetir o mesmo Produto com variações diferentes para compor Kits (`is_kit = true`).
+- **Galeria de até 8 imagens no Anúncio (`4b`):** `catalog_listings` passou a armazenar `image_urls` (até 8 imagens ordenadas com capa explícita, sem herança automática da imagem do Produto).
+- **Rótulos de Embalagem (`5a`):** Formulários de Produtos e Anúncios atualizados para exibir `Altura Embalagem (cm)`, `Largura Embalagem (cm)` e `Comprimento Embalagem (cm)`.
+- **Observações adicionadas em `regression-watch.md`:** `W009`, `W010`, `W011`.

@@ -99,7 +99,7 @@ export function ProductImportModal({
               Importar Produtos por Planilha
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Suporta arquivos <code>.xlsx</code> ou <code>.csv</code> de até 5 MB com validação linha a linha antes da gravação.
+              Suporta arquivos <code>.xlsx</code> ou <code>.csv</code> de até 5 MB com validação linha a linha, incluindo variações por <code>sku_pai</code> e <code>variacao_atributos</code> (ex.: <code>Cor=Preto|Tamanho=M</code>).
             </p>
           </div>
           <button

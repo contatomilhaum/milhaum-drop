@@ -142,6 +142,19 @@ Cenário: Exclusão segura de Produto ou Anúncio, responsividade PWA e proteç�
 - **Q:** Para a imagem do Produto no MVP, qual estratégia seguir?
   **R:** Opção b — Suportar URL externa e upload direto de arquivo (JPG, PNG, WebP até 5 MB) armazenado em provedor externo de armazenamento de objetos (object storage).
 
+### Sessão 2026-12-15 (Reabertura — Variações, Galeria de Imagens e Embalagem)
+
+- **Q:** Como estruturar variações/opções nos Produtos (`Cor`, `Tamanho`, `Voltagem`, etc.)?
+  **R:** Opção `1a` — O Produto pai define os atributos/opções e possui variantes/combinações, onde cada variação tem seu próprio `variantSku` (único por usuário), preço de custo (ou herda do pai quando vazio), custo extra (ou herda do pai) e imagem opcional.
+- **Q:** Como as variações entram na criação do Anúncio (`Gerenciamento > Anúncios`), inclusive em kits?
+  **R:** Opção `2a` + kit repetindo produto — Ao selecionar um Produto com variações em anúncio unitário, permite selecionar todas ou parte das variações definindo preço de venda e estoque por variação (com atalho para aplicar o mesmo preço/estoque para todas). Além disso, na escolha de produtos para o anúncio, o Produto nunca desaparece da lista ao ser adicionado, permitindo montar kits com múltiplas variações diferentes do mesmo produto (ex.: kit de 3 camisetas de cores diferentes).
+- **Q:** Como a importação por planilha (`.xlsx`/`.csv`) trata variações?
+  **R:** Opção `3c` — Suporta linhas filhas na planilha utilizando a coluna opcional `sku_pai` (e `variacao_atributos`) para importar variações em lote vinculadas ao produto pai.
+- **Q:** Como funcionam as múltiplas imagens (até 8) na criação do Anúncio?
+  **R:** Opção `4b` — Galeria ordenada de até 8 imagens no Anúncio (via URL externa ou upload até 5 MB cada; a primeira imagem é a capa/principal), preenchida diretamente no Anúncio sem herdar automaticamente a imagem do Produto.
+- **Q:** Como exibir os rótulos de dimensões de embalagem no frontend?
+  **R:** Opção `5a` — Renomear no frontend (Produtos e Anúncios) para `Altura Embalagem (cm)`, `Largura Embalagem (cm)` e `Comprimento Embalagem (cm)`, mantendo `Peso (kg)`.
+
 ## 10. Lacunas
 
 Nenhuma lacuna em aberto (todas as dúvidas da versão inicial foram esclarecidas na sessão `2026-12-15`).

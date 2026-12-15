@@ -15,29 +15,104 @@ import {
 } from "./types";
 
 const TEMPLATE_COLUMNS = [
-  { key: "internalSku", header: "sku_interno", example: "CAM-001" },
-  { key: "title", header: "titulo", example: "Camiseta Básica Algodão" },
-  { key: "costPrice", header: "preco_custo", example: "25.00" },
-  { key: "extraCost", header: "custo_extra", example: "2.50" },
-  { key: "imageUrl", header: "imagem_url", example: "" },
-  { key: "brand", header: "marca", example: "Marca Exemplo" },
-  { key: "ncm", header: "ncm", example: "61091000" },
-  { key: "weightKg", header: "peso_kg", example: "0.250" },
-  { key: "heightCm", header: "altura_cm", example: "4.00" },
-  { key: "widthCm", header: "largura_cm", example: "22.00" },
-  { key: "lengthCm", header: "comprimento_cm", example: "30.00" },
+  {
+    key: "parentSku",
+    header: "sku_pai",
+    exampleProduct: "",
+    exampleVariant: "CAM-001",
+  },
+  {
+    key: "internalSku",
+    header: "sku_interno",
+    exampleProduct: "CAM-001",
+    exampleVariant: "CAM-001-PRT-M",
+  },
+  {
+    key: "title",
+    header: "titulo",
+    exampleProduct: "Camiseta Básica Algodão",
+    exampleVariant: "Preto / M",
+  },
+  {
+    key: "variationAttributes",
+    header: "variacao_atributos",
+    exampleProduct: "",
+    exampleVariant: "Cor=Preto|Tamanho=M",
+  },
+  {
+    key: "costPrice",
+    header: "preco_custo",
+    exampleProduct: "25.00",
+    exampleVariant: "",
+  },
+  {
+    key: "extraCost",
+    header: "custo_extra",
+    exampleProduct: "2.50",
+    exampleVariant: "",
+  },
+  {
+    key: "imageUrl",
+    header: "imagem_url",
+    exampleProduct: "",
+    exampleVariant: "",
+  },
+  {
+    key: "brand",
+    header: "marca",
+    exampleProduct: "Marca Exemplo",
+    exampleVariant: "",
+  },
+  {
+    key: "ncm",
+    header: "ncm",
+    exampleProduct: "61091000",
+    exampleVariant: "",
+  },
+  {
+    key: "weightKg",
+    header: "peso_kg",
+    exampleProduct: "0.250",
+    exampleVariant: "",
+  },
+  {
+    key: "heightCm",
+    header: "altura_embalagem_cm",
+    exampleProduct: "4.00",
+    exampleVariant: "",
+  },
+  {
+    key: "widthCm",
+    header: "largura_embalagem_cm",
+    exampleProduct: "22.00",
+    exampleVariant: "",
+  },
+  {
+    key: "lengthCm",
+    header: "comprimento_embalagem_cm",
+    exampleProduct: "30.00",
+    exampleVariant: "",
+  },
 ] as const;
 
 type CanonicalField = (typeof TEMPLATE_COLUMNS)[number]["key"];
 
 const HEADER_ALIASES: Record<string, CanonicalField> = {
+  sku_pai: "parentSku",
+  parent_sku: "parentSku",
+  parentsku: "parentSku",
   sku: "internalSku",
   sku_interno: "internalSku",
   internalsku: "internalSku",
+  sku_variacao: "internalSku",
   codigo: "internalSku",
   titulo: "title",
   title: "title",
   nome: "title",
+  variacao_atributos: "variationAttributes",
+  atributos_variacao: "variationAttributes",
+  variacoes: "variationAttributes",
+  atributos: "variationAttributes",
   preco_custo: "costPrice",
   preco_de_custo: "costPrice",
   cost_price: "costPrice",
@@ -58,14 +133,20 @@ const HEADER_ALIASES: Record<string, CanonicalField> = {
   weight_kg: "weightKg",
   weightkg: "weightKg",
   altura_cm: "heightCm",
+  altura_embalagem_cm: "heightCm",
+  altura_embalagem: "heightCm",
   altura: "heightCm",
   height_cm: "heightCm",
   heightcm: "heightCm",
   largura_cm: "widthCm",
+  largura_embalagem_cm: "widthCm",
+  largura_embalagem: "widthCm",
   largura: "widthCm",
   width_cm: "widthCm",
   widthcm: "widthCm",
   comprimento_cm: "lengthCm",
+  comprimento_embalagem_cm: "lengthCm",
+  comprimento_embalagem: "lengthCm",
   comprimento: "lengthCm",
   length_cm: "lengthCm",
   lengthcm: "lengthCm",
@@ -168,7 +249,6 @@ async function parseXlsxRows(buffer: Buffer): Promise<string[][]> {
 function parseLocalizedNumber(raw: string): number | string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
-  // Converte formato "1.250,50" -> "1250.50" e "25,50" -> "25.50"
   if (/^-?\d{1,3}(\.\d{3})*,\d+$/.test(trimmed)) {
     return Number(trimmed.replace(/\./g, "").replace(",", "."));
   }
@@ -177,6 +257,37 @@ function parseLocalizedNumber(raw: string): number | string {
   }
   const num = Number(trimmed);
   return Number.isFinite(num) ? num : trimmed;
+}
+
+/**
+ * Converte texto "Cor=Preto;Tamanho=M" ou "Cor:Preto | Tamanho:M" em mapa chave/valor.
+ */
+export function parseVariationAttributesCell(
+  raw: string
+): Record<string, string> | null {
+  const cleaned = sanitizeSpreadsheetTextCell(raw);
+  if (!cleaned) return null;
+
+  const pairs = cleaned
+    .split(/[;|]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const result: Record<string, string> = {};
+  for (const pair of pairs) {
+    const sepIdx = pair.search(/[=:]/);
+    if (sepIdx <= 0) {
+      return null;
+    }
+    const key = sanitizeSpreadsheetTextCell(pair.slice(0, sepIdx));
+    const val = sanitizeSpreadsheetTextCell(pair.slice(sepIdx + 1));
+    if (!key || !val) {
+      return null;
+    }
+    result[key] = val;
+  }
+
+  return Object.keys(result).length > 0 ? result : null;
 }
 
 export class ProductImportService {
@@ -192,10 +303,13 @@ export class ProductImportService {
   }> {
     if (format === "csv") {
       const headers = TEMPLATE_COLUMNS.map((c) => c.header).join(",");
-      const example = TEMPLATE_COLUMNS.map((c) =>
-        escapeFormulaCellForExport(c.example)
+      const row1 = TEMPLATE_COLUMNS.map((c) =>
+        escapeFormulaCellForExport(c.exampleProduct)
       ).join(",");
-      const content = `\uFEFF${headers}\n${example}\n`;
+      const row2 = TEMPLATE_COLUMNS.map((c) =>
+        escapeFormulaCellForExport(c.exampleVariant)
+      ).join(",");
+      const content = `\uFEFF${headers}\n${row1}\n${row2}\n`;
       return {
         buffer: Buffer.from(content, "utf8"),
         contentType: "text/csv; charset=utf-8",
@@ -207,12 +321,15 @@ export class ProductImportService {
     const sheet = workbook.addWorksheet("Produtos");
     sheet.addRow(TEMPLATE_COLUMNS.map((c) => c.header));
     sheet.addRow(
-      TEMPLATE_COLUMNS.map((c) => escapeFormulaCellForExport(c.example))
+      TEMPLATE_COLUMNS.map((c) => escapeFormulaCellForExport(c.exampleProduct))
+    );
+    sheet.addRow(
+      TEMPLATE_COLUMNS.map((c) => escapeFormulaCellForExport(c.exampleVariant))
     );
     const headerRow = sheet.getRow(1);
     headerRow.font = { bold: true };
     sheet.columns.forEach((col) => {
-      col.width = 20;
+      col.width = 24;
     });
 
     const raw = await workbook.xlsx.writeBuffer();
@@ -308,28 +425,42 @@ export class ProductImportService {
 
     const dataRows = matrix.slice(1);
     const seenSkusInFile = new Set<string>();
+    const fileProductSkus = new Set<string>();
     const candidateRows: Array<Omit<SpreadsheetParsedRow, "existsForUser">> =
       [];
     const errors: SpreadsheetRowError[] = [];
 
     for (let i = 0; i < dataRows.length; i += 1) {
-      const rowNumber = i + 2; // 1 = cabeçalho
+      const rowNumber = i + 2;
       const row = dataRows[i];
       const getVal = (field: CanonicalField): string => {
         const idx = colIndexMap.get(field);
         return idx === undefined ? "" : (row[idx] ?? "").trim();
       };
 
+      const rawParentSku = sanitizeSpreadsheetTextCell(getVal("parentSku"));
       const rawSku = sanitizeSpreadsheetTextCell(getVal("internalSku"));
       const rawTitle = sanitizeSpreadsheetTextCell(getVal("title"));
+      const rawVarAttrs = getVal("variationAttributes");
       const rawCost = getVal("costPrice");
       const rawExtra = getVal("extraCost");
 
+      const rowType: "PRODUCT" | "VARIANT" = rawParentSku
+        ? "VARIANT"
+        : "PRODUCT";
+
       const rowInput = {
+        rowType,
+        parentSku: rawParentSku || null,
         internalSku: rawSku,
         title: rawTitle,
-        costPrice: rawCost === "" ? -1 : parseLocalizedNumber(rawCost),
-        extraCost: rawExtra === "" ? 0 : parseLocalizedNumber(rawExtra),
+        costPrice: rawCost === "" ? null : parseLocalizedNumber(rawCost),
+        extraCost:
+          rawExtra === ""
+            ? rowType === "PRODUCT"
+              ? 0
+              : null
+            : parseLocalizedNumber(rawExtra),
         imageUrl: getVal("imageUrl") || null,
         brand: sanitizeSpreadsheetTextCell(getVal("brand")) || null,
         ncm: sanitizeSpreadsheetTextCell(getVal("ncm")) || null,
@@ -345,6 +476,8 @@ export class ProductImportService {
         lengthCm: getVal("lengthCm")
           ? parseLocalizedNumber(getVal("lengthCm"))
           : null,
+        attributes:
+          rowType === "VARIANT" ? parseVariationAttributesCell(rawVarAttrs) : null,
       };
 
       const parsed = importRowSchema.safeParse(rowInput);
@@ -352,8 +485,6 @@ export class ProductImportService {
 
       if (!parsed.success) {
         if (!rawSku) rowErrors.push("SKU Interno obrigatório.");
-        if (!rawTitle) rowErrors.push("Título obrigatório.");
-        if (rawCost === "") rowErrors.push("Preço de custo obrigatório.");
         for (const issue of parsed.error.issues) {
           if (!rowErrors.includes(issue.message)) {
             rowErrors.push(issue.message);
@@ -367,6 +498,9 @@ export class ProductImportService {
           );
         } else {
           seenSkusInFile.add(skuKey);
+          if (parsed.data.rowType === "PRODUCT") {
+            fileProductSkus.add(skuKey);
+          }
         }
       }
 
@@ -379,6 +513,8 @@ export class ProductImportService {
       } else {
         candidateRows.push({
           rowNumber,
+          rowType: parsed.data.rowType,
+          parentSku: parsed.data.parentSku ?? null,
           internalSku: parsed.data.internalSku,
           title: parsed.data.title,
           costPrice: parsed.data.costPrice,
@@ -390,22 +526,79 @@ export class ProductImportService {
           heightCm: parsed.data.heightCm ?? null,
           widthCm: parsed.data.widthCm ?? null,
           lengthCm: parsed.data.lengthCm ?? null,
+          attributes: parsed.data.attributes,
         });
       }
     }
 
-    const existingRecords = await this.repo.findActiveProductsBySkus(
-      userId,
-      candidateRows.map((r) => r.internalSku)
+    // Valida que todo sku_pai referenciado existe na planilha ou no banco
+    const parentSkusNeeded = Array.from(
+      new Set(
+        candidateRows
+          .filter((r) => r.rowType === "VARIANT" && r.parentSku)
+          .map((r) => r.parentSku!)
+      )
     );
-    const existingSet = new Set(
-      existingRecords.map((r) => r.internalSku.toLowerCase())
+    const allProductSkusToCheck = Array.from(
+      new Set([
+        ...candidateRows
+          .filter((r) => r.rowType === "PRODUCT")
+          .map((r) => r.internalSku),
+        ...parentSkusNeeded,
+      ])
     );
 
-    const validRows: SpreadsheetParsedRow[] = candidateRows.map((r) => ({
-      ...r,
-      existsForUser: existingSet.has(r.internalSku.toLowerCase()),
-    }));
+    const [existingProducts, existingVariants] = await Promise.all([
+      this.repo.findActiveProductsBySkus(userId, allProductSkusToCheck),
+      this.repo.findActiveVariantsBySkus(
+        userId,
+        candidateRows
+          .filter((r) => r.rowType === "VARIANT")
+          .map((r) => r.internalSku)
+      ),
+    ]);
+
+    const existingProductSkuSet = new Set(
+      existingProducts.map((p) => p.internalSku.toLowerCase())
+    );
+    const existingVariantSkuSet = new Set(
+      existingVariants.map((v) => v.variantSku.toLowerCase())
+    );
+
+    const validRows: SpreadsheetParsedRow[] = [];
+    for (const row of candidateRows) {
+      if (row.rowType === "VARIANT") {
+        const parentKey = (row.parentSku ?? "").toLowerCase();
+        if (
+          !fileProductSkus.has(parentKey) &&
+          !existingProductSkuSet.has(parentKey)
+        ) {
+          errors.push({
+            rowNumber: row.rowNumber,
+            internalSku: row.internalSku,
+            errors: [
+              `Produto pai com SKU "${row.parentSku}" não encontrado na planilha nem no catálogo.`,
+            ],
+          });
+          continue;
+        }
+        validRows.push({
+          ...row,
+          existsForUser: existingVariantSkuSet.has(
+            row.internalSku.toLowerCase()
+          ),
+        });
+      } else {
+        validRows.push({
+          ...row,
+          existsForUser: existingProductSkuSet.has(
+            row.internalSku.toLowerCase()
+          ),
+        });
+      }
+    }
+
+    errors.sort((a, b) => a.rowNumber - b.rowNumber);
 
     const existingSkusCount = validRows.filter((r) => r.existsForUser).length;
     const newSkusCount = validRows.length - existingSkusCount;
@@ -431,6 +624,8 @@ export class ProductImportService {
     const result = await this.repo.applyBulkProductImport({
       userId,
       rows: parsed.rows.map((r) => ({
+        rowType: r.rowType,
+        parentSku: r.parentSku ?? null,
         internalSku: r.internalSku,
         title: r.title,
         costPrice: r.costPrice,
@@ -442,6 +637,7 @@ export class ProductImportService {
         heightCm: r.heightCm ?? null,
         widthCm: r.widthCm ?? null,
         lengthCm: r.lengthCm ?? null,
+        attributes: r.attributes ?? null,
       })),
       duplicatePolicy: parsed.duplicatePolicy,
     });

@@ -1,7 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import type { PublicInternalProductDto } from "@/modules/management/types";
+import type {
+  PublicInternalProductDto,
+  VariationAttributeDefinition,
+} from "@/modules/management/types";
+
+interface VariantDraft {
+  localKey: string;
+  id?: string;
+  variantSku: string;
+  label: string;
+  attributes: Record<string, string>;
+  costPrice: string;
+  extraCost: string;
+  imageUrl: string;
+}
+
+interface AttributeDraft {
+  localKey: string;
+  name: string;
+  valuesText: string;
+}
 
 interface ProductFormModalProps {
   product: PublicInternalProductDto | null;
@@ -12,6 +32,39 @@ interface ProductFormModalProps {
 function toInputString(value: number | null | undefined): string {
   if (value === null || value === undefined) return "";
   return String(value);
+}
+
+function slugifyToken(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, "")
+    .toUpperCase()
+    .slice(0, 8);
+}
+
+function cartesianCombinations(
+  axes: VariationAttributeDefinition[]
+): Array<Record<string, string>> {
+  if (axes.length === 0) return [];
+  let acc: Array<Record<string, string>> = [{}];
+  for (const axis of axes) {
+    const next: Array<Record<string, string>> = [];
+    for (const combo of acc) {
+      for (const val of axis.values) {
+        next.push({ ...combo, [axis.name]: val });
+      }
+    }
+    acc = next;
+  }
+  return acc;
+}
+
+function comboSignature(attrs: Record<string, string>): string {
+  return Object.keys(attrs)
+    .sort()
+    .map((k) => `${k.toLowerCase()}=${attrs[k].toLowerCase()}`)
+    .join("|");
 }
 
 export function ProductFormModal({
@@ -36,14 +89,36 @@ export function ProductFormModal({
   const [widthCm, setWidthCm] = useState(toInputString(product?.widthCm));
   const [lengthCm, setLengthCm] = useState(toInputString(product?.lengthCm));
 
-  const [isUploading, setIsUploading] = useState(false);
+  const [attributeDrafts, setAttributeDrafts] = useState<AttributeDraft[]>(
+    () =>
+      (product?.variationAttributes ?? []).map((def, idx) => ({
+        localKey: `attr-${idx}-${def.name}`,
+        name: def.name,
+        valuesText: def.values.join(", "),
+      }))
+  );
+
+  const [variants, setVariants] = useState<VariantDraft[]>(() =>
+    (product?.variants ?? []).map((v) => ({
+      localKey: v.id,
+      id: v.id,
+      variantSku: v.variantSku,
+      label: v.label,
+      attributes: v.attributes,
+      costPrice: toInputString(v.costPrice),
+      extraCost: toInputString(v.extraCost),
+      imageUrl: v.imageUrl ?? "",
+    }))
+  );
+
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  async function handleFileUpload(file: File | undefined) {
-    if (!file || isUploading) return;
+  async function uploadImageFile(file: File | undefined, targetKey: string) {
+    if (!file || uploadingKey) return;
     setErrorMsg(null);
-    setIsUploading(true);
+    setUploadingKey(targetKey);
     try {
       const formData = new FormData();
       formData.append("file", file);
@@ -56,21 +131,98 @@ export function ProductFormModal({
         setErrorMsg(data?.error?.message ?? "Falha ao enviar imagem.");
         return;
       }
-      setImageUrl(data.url);
+      if (targetKey === "MAIN") {
+        setImageUrl(data.url);
+      } else {
+        setVariants((prev) =>
+          prev.map((v) =>
+            v.localKey === targetKey ? { ...v, imageUrl: data.url } : v
+          )
+        );
+      }
     } catch {
       setErrorMsg("Erro de rede ao enviar a imagem. Tente novamente.");
     } finally {
-      setIsUploading(false);
+      setUploadingKey(null);
     }
+  }
+
+  function parseAxes(): VariationAttributeDefinition[] {
+    return attributeDrafts
+      .map((a) => ({
+        name: a.name.trim(),
+        values: a.valuesText
+          .split(",")
+          .map((v) => v.trim())
+          .filter(Boolean),
+      }))
+      .filter((a) => a.name.length > 0 && a.values.length > 0);
+  }
+
+  function handleGenerateVariants() {
+    setErrorMsg(null);
+    const axes = parseAxes();
+    if (axes.length === 0) {
+      setErrorMsg(
+        "Adicione pelo menos um tipo de variação (ex.: Cor) e seus valores separados por vírgula (ex.: Preto, Branco)."
+      );
+      return;
+    }
+
+    const combos = cartesianCombinations(axes);
+    const existingBySig = new Map(
+      variants.map((v) => [comboSignature(v.attributes), v])
+    );
+    const baseSku = internalSku.trim() || "SKU";
+
+    const nextVariants: VariantDraft[] = combos.map((attrs, idx) => {
+      const sig = comboSignature(attrs);
+      const existing = existingBySig.get(sig);
+      if (existing) {
+        return {
+          ...existing,
+          attributes: attrs,
+          label: Object.values(attrs).join(" / "),
+        };
+      }
+      const suffix = Object.values(attrs).map(slugifyToken).filter(Boolean).join("-");
+      return {
+        localKey: `new-${Date.now()}-${idx}`,
+        variantSku: suffix ? `${baseSku}-${suffix}` : `${baseSku}-V${idx + 1}`,
+        label: Object.values(attrs).join(" / "),
+        attributes: attrs,
+        costPrice: "",
+        extraCost: "",
+        imageUrl: "",
+      };
+    });
+
+    setVariants(nextVariants);
+  }
+
+  function handleAddAxis() {
+    setAttributeDrafts((prev) => [
+      ...prev,
+      {
+        localKey: `attr-${Date.now()}-${prev.length}`,
+        name: "",
+        valuesText: "",
+      },
+    ]);
+  }
+
+  function handleRemoveAxis(localKey: string) {
+    setAttributeDrafts((prev) => prev.filter((a) => a.localKey !== localKey));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (isSubmitting || isUploading) return;
+    if (isSubmitting || uploadingKey) return;
     setErrorMsg(null);
     setIsSubmitting(true);
 
     try {
+      const variationAttributes = parseAxes();
       const payload = {
         internalSku: internalSku.trim(),
         title: title.trim(),
@@ -83,6 +235,20 @@ export function ProductFormModal({
         heightCm: heightCm.trim() || null,
         widthCm: widthCm.trim() || null,
         lengthCm: lengthCm.trim() || null,
+        variationAttributes,
+        variants: variants.map((v) => ({
+          ...(v.id ? { id: v.id } : {}),
+          variantSku: v.variantSku.trim(),
+          label: v.label.trim() || Object.values(v.attributes).join(" / "),
+          attributes: v.attributes,
+          costPrice: v.costPrice.trim()
+            ? v.costPrice.trim().replace(",", ".")
+            : null,
+          extraCost: v.extraCost.trim()
+            ? v.extraCost.trim().replace(",", ".")
+            : null,
+          imageUrl: v.imageUrl.trim() || null,
+        })),
       };
 
       const res = await fetch(
@@ -117,7 +283,7 @@ export function ProductFormModal({
       aria-modal="true"
       aria-labelledby="product-modal-title"
     >
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
@@ -133,7 +299,7 @@ export function ProductFormModal({
           <button
             type="button"
             onClick={onClose}
-            disabled={isSubmitting || isUploading}
+            disabled={isSubmitting || Boolean(uploadingKey)}
             className="rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100"
           >
             Fechar
@@ -221,15 +387,15 @@ export function ProductFormModal({
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
               <label className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                {isUploading ? "Enviando..." : "Enviar arquivo"}
+                {uploadingKey === "MAIN" ? "Enviando..." : "Enviar arquivo"}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   className="hidden"
-                  disabled={isUploading || isSubmitting}
+                  disabled={Boolean(uploadingKey) || isSubmitting}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-                    void handleFileUpload(file);
+                    void uploadImageFile(file, "MAIN");
                     e.target.value = "";
                   }}
                 />
@@ -251,6 +417,224 @@ export function ProductFormModal({
                 >
                   Remover imagem
                 </button>
+              </div>
+            )}
+          </div>
+
+          {/* Variações / Opções */}
+          <div className="rounded-xl border border-slate-200 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-800">
+                  Variações / Opções do Produto (opcional)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Adicione eixos como Cor, Tamanho ou Voltagem para gerar combinações com SKU, custo e imagem própria.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddAxis}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                + Adicionar opção
+              </button>
+            </div>
+
+            {attributeDrafts.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {attributeDrafts.map((axis) => (
+                  <div
+                    key={axis.localKey}
+                    className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 sm:grid-cols-12"
+                  >
+                    <input
+                      type="text"
+                      value={axis.name}
+                      onChange={(e) =>
+                        setAttributeDrafts((prev) =>
+                          prev.map((a) =>
+                            a.localKey === axis.localKey
+                              ? { ...a, name: e.target.value }
+                              : a
+                          )
+                        )
+                      }
+                      placeholder="Ex.: Cor"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:col-span-4"
+                    />
+                    <input
+                      type="text"
+                      value={axis.valuesText}
+                      onChange={(e) =>
+                        setAttributeDrafts((prev) =>
+                          prev.map((a) =>
+                            a.localKey === axis.localKey
+                              ? { ...a, valuesText: e.target.value }
+                              : a
+                          )
+                        )
+                      }
+                      placeholder="Valores separados por vírgula (ex.: Preto, Branco)"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:col-span-7"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAxis(axis.localKey)}
+                      className="rounded-lg border border-red-200 bg-white px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 sm:col-span-1"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleGenerateVariants}
+                    className="rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  >
+                    Gerar combinações de variações
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {variants.length > 0 && (
+              <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">
+                <p className="text-xs font-semibold text-slate-700">
+                  Variações cadastradas ({variants.length})
+                </p>
+                {variants.map((v) => (
+                  <div
+                    key={v.localKey}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-emerald-800">
+                        {Object.entries(v.attributes)
+                          .map(([k, val]) => `${k}: ${val}`)
+                          .join(" · ")}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setVariants((prev) =>
+                            prev.filter((item) => item.localKey !== v.localKey)
+                          )
+                        }
+                        className="font-medium text-red-700 hover:underline"
+                      >
+                        Remover
+                      </button>
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-4">
+                      <div>
+                        <label className="block text-[11px] text-slate-600">
+                          SKU da variação *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={v.variantSku}
+                          onChange={(e) =>
+                            setVariants((prev) =>
+                              prev.map((item) =>
+                                item.localKey === v.localKey
+                                  ? { ...item, variantSku: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-slate-600">
+                          Custo (herda pai se vazio)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={v.costPrice}
+                          placeholder={costPrice || "0.00"}
+                          onChange={(e) =>
+                            setVariants((prev) =>
+                              prev.map((item) =>
+                                item.localKey === v.localKey
+                                  ? { ...item, costPrice: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-slate-600">
+                          Custo extra (opcional)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={v.extraCost}
+                          placeholder={extraCost || "0.00"}
+                          onChange={(e) =>
+                            setVariants((prev) =>
+                              prev.map((item) =>
+                                item.localKey === v.localKey
+                                  ? { ...item, extraCost: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-slate-600">
+                          Imagem (URL ou upload)
+                        </label>
+                        <div className="mt-0.5 flex gap-1">
+                          <input
+                            type="text"
+                            value={v.imageUrl}
+                            placeholder="https://..."
+                            onChange={(e) =>
+                              setVariants((prev) =>
+                                prev.map((item) =>
+                                  item.localKey === v.localKey
+                                    ? { ...item, imageUrl: e.target.value }
+                                    : item
+                                )
+                              )
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                          />
+                          <label className="inline-flex shrink-0 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">
+                            {uploadingKey === v.localKey ? "..." : "Up"}
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="hidden"
+                              disabled={Boolean(uploadingKey) || isSubmitting}
+                              onChange={(e) => {
+                                void uploadImageFile(
+                                  e.target.files?.[0],
+                                  v.localKey
+                                );
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -309,7 +693,7 @@ export function ProductFormModal({
 
               <div>
                 <label className="block text-xs font-medium text-slate-600">
-                  Altura (cm)
+                  Altura Embalagem (cm)
                 </label>
                 <input
                   type="number"
@@ -324,7 +708,7 @@ export function ProductFormModal({
 
               <div>
                 <label className="block text-xs font-medium text-slate-600">
-                  Largura (cm)
+                  Largura Embalagem (cm)
                 </label>
                 <input
                   type="number"
@@ -339,7 +723,7 @@ export function ProductFormModal({
 
               <div>
                 <label className="block text-xs font-medium text-slate-600">
-                  Comprimento (cm)
+                  Comprimento Embalagem (cm)
                 </label>
                 <input
                   type="number"
@@ -358,14 +742,14 @@ export function ProductFormModal({
             <button
               type="button"
               onClick={onClose}
-              disabled={isSubmitting || isUploading}
+              disabled={isSubmitting || Boolean(uploadingKey)}
               className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || isUploading}
+              disabled={isSubmitting || Boolean(uploadingKey)}
               className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
             >
               {isSubmitting

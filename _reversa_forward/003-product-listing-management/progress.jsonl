@@ -32,3 +32,15 @@
 {"ts":"2026-12-15T14:41:37-03:00","action":"T032","status":"done","files":["prisma/migrations/0003_product_listing_management/migration.sql"]}
 {"ts":"2026-12-15T14:41:37-03:00","action":"T033","status":"done","files":["tests/integration/management-api.test.ts"]}
 {"ts":"2026-12-15T14:41:37-03:00","action":"T034","status":"done","files":["_reversa_forward/003-product-listing-management/onboarding.md"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T035","status":"done","files":["prisma/schema.prisma"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T036","status":"done","files":["prisma/migrations/0004_product_variants_and_listing_gallery/migration.sql"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T037","status":"done","files":["src/modules/management/types.ts","src/lib/storage/image-validation.ts"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T038","status":"done","files":["src/modules/management/prisma-management.repository.ts","tests/helpers/in-memory-management-repository.ts"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T039","status":"done","files":["src/modules/management/product.service.ts","src/modules/management/listing.service.ts"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T040","status":"done","files":["src/modules/management/product-import.service.ts"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T041","status":"done","files":["tests/unit/management-products.test.ts","tests/unit/management-spreadsheet-import.test.ts","tests/unit/management-listings.test.ts","tests/integration/management-api.test.ts"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T042","status":"done","files":["src/components/management/ProductFormModal.tsx","src/components/management/ProductImportModal.tsx"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T043","status":"done","files":["src/components/management/ListingFormModal.tsx"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T044","status":"done","files":["src/components/management/ProductsManagementClient.tsx","src/components/management/ListingsManagementClient.tsx"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T045","status":"done","files":["tests/integration/management-api.test.ts"]}
+{"ts":"2026-12-15T16:38:18-03:00","action":"T046","status":"done","files":["_reversa_sdd/addenda/003-product-listing-management.md","_reversa_forward/003-product-listing-management/legacy-impact.md","_reversa_forward/003-product-listing-management/regression-watch.md"]}
