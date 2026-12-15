@@ -1,0 +1,182 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccessTier {
+  DEMO
+  ACTIVE
+}
+
+enum MarketplaceChannel {
+  MERCADO_LIVRE
+  SHOPEE
+  TIKTOK_SHOP
+}
+
+enum MarketplaceConnectionStatus {
+  ACTIVE
+  SYNCING
+  REAUTH_REQUIRED
+  DISCONNECTED
+}
+
+model User {
+  id                  String   @id @default(uuid()) @db.Uuid
+  name                String   @db.VarChar(150)
+  email               String   @unique @db.VarChar(255)
+  passwordHash        String?  @map("password_hash")
+  googleSub           String?  @unique @map("google_sub") @db.VarChar(255)
+  accessTier          AccessTier @default(DEMO) @map("access_tier")
+  cpf                 String?  @unique @db.Char(11)
+  phone               String?  @db.VarChar(20)
+  birthDate           DateTime? @map("birth_date") @db.Date
+  addressZip          String?  @map("address_zip") @db.Char(8)
+  addressStreet       String?  @map("address_street") @db.VarChar(200)
+  addressNumber       String?  @map("address_number") @db.VarChar(30)
+  addressComplement   String?  @map("address_complement") @db.VarChar(100)
+  addressNeighborhood String?  @map("address_neighborhood") @db.VarChar(120)
+  addressCity         String?  @map("address_city") @db.VarChar(120)
+  addressState        String?  @map("address_state") @db.Char(2)
+  profileCompleted    Boolean  @default(false) @map("profile_completed")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sessions               Session[]
+  passwordResetTokens    PasswordResetToken[]
+  auditLogs              AuthAuditLog[]
+  marketplaceConnections MarketplaceConnection[]
+  marketplaceOAuthStates MarketplaceOAuthState[]
+  marketplaceAuditLogs   MarketplaceAuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  tokenHash    String   @unique @map("token_hash") @db.Char(64)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
+  lastSeenAt   DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  ipAnonymized String?  @map("ip_anonymized") @db.VarChar(64)
+  userAgent    String?  @map("user_agent") @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model RateLimitBucket {
+  key             String    @id @db.VarChar(128)
+  attempts        Int       @default(0)
+  windowStartedAt DateTime  @default(now()) @map("window_started_at") @db.Timestamptz(6)
+  blockedUntil    DateTime? @map("blocked_until") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("rate_limit_buckets")
+}
+
+model PasswordResetQuota {
+  emailHash       String   @id @map("email_hash") @db.Char(64)
+  requestCount    Int      @default(0) @map("request_count")
+  windowStartedAt DateTime @default(now()) @map("window_started_at") @db.Timestamptz(6)
+  lastSentAt      DateTime @default(now()) @map("last_sent_at") @db.Timestamptz(6)
+
+  @@map("password_reset_quotas")
+}
+
+model AuthAuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  eventType    String   @map("event_type") @db.VarChar(64)
+  ipAnonymized String?  @map("ip_anonymized") @db.VarChar(64)
+  metadata     Json?    @db.JsonB
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("auth_audit_logs")
+}
+
+model MarketplaceConnection {
+  id                    String                      @id @default(uuid()) @db.Uuid
+  userId                String                      @map("user_id") @db.Uuid
+  marketplace           MarketplaceChannel
+  externalSellerId      String                      @map("external_seller_id") @db.VarChar(128)
+  storeName             String                      @map("store_name") @db.VarChar(200)
+  customLabel           String?                     @map("custom_label") @db.VarChar(60)
+  accessTokenEncrypted  String?                     @map("access_token_encrypted")
+  refreshTokenEncrypted String?                     @map("refresh_token_encrypted")
+  tokenExpiresAt        DateTime?                   @map("token_expires_at") @db.Timestamptz(6)
+  refreshExpiresAt      DateTime?                   @map("refresh_expires_at") @db.Timestamptz(6)
+  status                MarketplaceConnectionStatus @default(ACTIVE)
+  lastSyncAt            DateTime?                   @map("last_sync_at") @db.Timestamptz(6)
+  lastError             String?                     @map("last_error")
+  createdAt             DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auditLogs MarketplaceAuditLog[]
+
+  @@unique([userId, marketplace, externalSellerId])
+  @@index([userId, status])
+  @@map("marketplace_connections")
+}
+
+model MarketplaceOAuthState {
+  id                    String             @id @default(uuid()) @db.Uuid
+  stateHash             String             @unique @map("state_hash") @db.Char(64)
+  userId                String             @map("user_id") @db.Uuid
+  marketplace           MarketplaceChannel
+  codeVerifier          String?            @map("code_verifier") @db.VarChar(128)
+  reconnectConnectionId String?            @map("reconnect_connection_id") @db.Uuid
+  expiresAt             DateTime           @map("expires_at") @db.Timestamptz(6)
+  usedAt                DateTime?          @map("used_at") @db.Timestamptz(6)
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("marketplace_oauth_states")
+}
+
+model MarketplaceAuditLog {
+  id           String              @id @default(uuid()) @db.Uuid
+  userId       String?             @map("user_id") @db.Uuid
+  connectionId String?             @map("connection_id") @db.Uuid
+  marketplace  MarketplaceChannel?
+  eventType    String              @map("event_type") @db.VarChar(64)
+  ipAnonymized String?             @map("ip_anonymized") @db.VarChar(64)
+  metadata     Json?               @db.JsonB
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user       User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  connection MarketplaceConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([connectionId, createdAt])
+  @@map("marketplace_audit_logs")
+}

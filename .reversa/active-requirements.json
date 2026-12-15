@@ -1,0 +1,10 @@
+{
+  "schema-version": 1,
+  "feature-dir": "_reversa_forward/002-marketplace-connections",
+  "feature-id": "002",
+  "short-name": "marketplace-connections",
+  "started-at": "2026-12-14T15:34:00-03:00",
+  "current-stage": "requirements",
+  "stages-completed": [],
+  "paused-features": []
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "allowLegacyEdits": true,
+  "allowedPaths": [
+    "src/**",
+    "prisma/**",
+    "public/**",
+    "tests/**",
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "next.config.*",
+    "postcss.config.*",
+    "tailwind.config.*",
+    "vitest.config.*",
+    ".env.example",
+    ".gitignore",
+    "next-env.d.ts"
+  ]
+}
