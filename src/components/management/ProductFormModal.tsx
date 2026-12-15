@@ -98,18 +98,41 @@ export function ProductFormModal({
       }))
   );
 
-  const [variants, setVariants] = useState<VariantDraft[]>(() =>
-    (product?.variants ?? []).map((v) => ({
-      localKey: v.id,
-      id: v.id,
-      variantSku: v.variantSku,
-      label: v.label,
-      attributes: v.attributes,
-      costPrice: toInputString(v.costPrice),
-      extraCost: toInputString(v.extraCost),
-      imageUrl: v.imageUrl ?? "",
-    }))
-  );
+  const [variants, setVariants] = useState<VariantDraft[]>(() => {
+    if (product && product.variants.length > 0) {
+      return product.variants.map((v) => ({
+        localKey: v.id,
+        id: v.id,
+        variantSku: v.variantSku,
+        label: v.label,
+        attributes: v.attributes,
+        costPrice: toInputString(v.costPrice),
+        extraCost: toInputString(v.extraCost),
+        imageUrl: v.imageUrl ?? "",
+      }));
+    }
+    if (product && product.variationAttributes.length > 0) {
+      const combos = cartesianCombinations(product.variationAttributes);
+      return combos.map((attrs, idx) => {
+        const suffix = Object.values(attrs)
+          .map(slugifyToken)
+          .filter(Boolean)
+          .join("-");
+        return {
+          localKey: `init-${idx}`,
+          variantSku: suffix
+            ? `${product.internalSku}-${suffix}`
+            : `${product.internalSku}-V${idx + 1}`,
+          label: Object.values(attrs).join(" / "),
+          attributes: attrs,
+          costPrice: "",
+          extraCost: "",
+          imageUrl: "",
+        };
+      });
+    }
+    return [];
+  });
 
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [axesDirty, setAxesDirty] = useState(false);

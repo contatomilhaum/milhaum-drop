@@ -10,7 +10,49 @@ import {
   type PaginatedResult,
   type ProductVariantInput,
   type PublicInternalProductDto,
+  type VariationAttributeDefinition,
 } from "./types";
+
+function slugifySkuPart(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, "")
+    .toUpperCase()
+    .slice(0, 8);
+}
+
+function buildVariantsFromAxes(
+  internalSku: string,
+  axes: VariationAttributeDefinition[]
+): ProductVariantInput[] {
+  if (axes.length === 0) return [];
+  let combos: Array<Record<string, string>> = [{}];
+  for (const axis of axes) {
+    const next: Array<Record<string, string>> = [];
+    for (const combo of combos) {
+      for (const val of axis.values) {
+        next.push({ ...combo, [axis.name]: val });
+      }
+    }
+    combos = next;
+  }
+
+  return combos.map((attributes, idx) => {
+    const suffix = Object.values(attributes)
+      .map(slugifySkuPart)
+      .filter(Boolean)
+      .join("-");
+    return {
+      variantSku: suffix ? `${internalSku}-${suffix}` : `${internalSku}-V${idx + 1}`,
+      label: formatVariantLabel(attributes),
+      attributes,
+      costPrice: null,
+      extraCost: null,
+      imageUrl: null,
+    };
+  });
+}
 
 export class ProductService {
   constructor(
@@ -112,17 +154,20 @@ export class ProductService {
   ): Promise<PublicInternalProductDto> {
     const parsed = createProductSchema.parse(rawInput);
 
-    const normalizedVariants: ProductVariantInput[] = (
-      parsed.variants ?? []
-    ).map((v) => ({
-      id: v.id,
-      variantSku: v.variantSku,
-      label: formatVariantLabel(v.attributes, v.label),
-      attributes: v.attributes,
-      costPrice: v.costPrice ?? null,
-      extraCost: v.extraCost ?? null,
-      imageUrl: v.imageUrl ?? null,
-    }));
+    const variationAttributes = parsed.variationAttributes ?? [];
+    const rawVariants = parsed.variants ?? [];
+    const normalizedVariants: ProductVariantInput[] =
+      rawVariants.length > 0
+        ? rawVariants.map((v) => ({
+            id: v.id,
+            variantSku: v.variantSku,
+            label: formatVariantLabel(v.attributes, v.label),
+            attributes: v.attributes,
+            costPrice: v.costPrice ?? null,
+            extraCost: v.extraCost ?? null,
+            imageUrl: v.imageUrl ?? null,
+          }))
+        : buildVariantsFromAxes(parsed.internalSku, variationAttributes);
 
     await this.validateProductAndVariantSkus({
       userId,
@@ -180,7 +225,10 @@ export class ProductService {
     const parsed = updateProductSchema.parse(rawInput);
 
     const effectiveSku = parsed.internalSku ?? existing.internalSku;
-    const normalizedVariants: ProductVariantInput[] | undefined =
+    const effectiveAxes =
+      parsed.variationAttributes ?? existing.variationAttributes;
+
+    let normalizedVariants: ProductVariantInput[] | undefined =
       parsed.variants !== undefined
         ? parsed.variants.map((v) => ({
             id: v.id,
@@ -192,6 +240,14 @@ export class ProductService {
             imageUrl: v.imageUrl ?? null,
           }))
         : undefined;
+
+    if (
+      effectiveAxes.length > 0 &&
+      ((normalizedVariants !== undefined && normalizedVariants.length === 0) ||
+        (normalizedVariants === undefined && existing.variants.length === 0))
+    ) {
+      normalizedVariants = buildVariantsFromAxes(effectiveSku, effectiveAxes);
+    }
 
     await this.validateProductAndVariantSkus({
       userId,
