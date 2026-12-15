@@ -31,7 +31,10 @@ describe("Validação de imagem, magic bytes, anti-SSRF e ObjectStorageProvider 
     expect(() => validateProductImageBuffer(fakeSvg, "image/png")).toThrow(
       /Formato de imagem inválido/i
     );
-    expect(() => validateProductImageBuffer(png, "image/jpeg")).toThrow(
+    // WebP/PNG salvo com extensão .jpg ou .png é aceito usando o MIME real detectado pelos magic bytes
+    expect(validateProductImageBuffer(png, "image/jpeg")).toBe("image/png");
+    expect(validateProductImageBuffer(webp, "image/png")).toBe("image/webp");
+    expect(() => validateProductImageBuffer(png, "image/svg+xml")).toThrow(
       /não corresponde/i
     );
   });

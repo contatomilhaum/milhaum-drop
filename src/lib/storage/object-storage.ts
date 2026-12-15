@@ -184,6 +184,16 @@ export function detectImageMimeFromMagicBytes(
   return null;
 }
 
+const ALLOWED_CLAIMED_RASTER_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/pjpeg",
+  "image/png",
+  "image/x-png",
+  "image/webp",
+  "application/octet-stream",
+]);
+
 export function validateProductImageBuffer(
   buffer: Buffer,
   claimedMimeType?: string | null
@@ -217,11 +227,9 @@ export function validateProductImageBuffer(
   }
 
   if (claimedMimeType) {
-    const normalizedClaim =
-      claimedMimeType.toLowerCase() === "image/jpg"
-        ? "image/jpeg"
-        : claimedMimeType.toLowerCase();
-    if (normalizedClaim !== detected) {
+    const normalizedClaim = claimedMimeType.split(";")[0]?.trim().toLowerCase();
+    // Aceita arquivos raster reais mesmo quando salvos com extensão/MIME trocado (ex.: WebP salvo como .png/.jpg)
+    if (normalizedClaim && !ALLOWED_CLAIMED_RASTER_MIMES.has(normalizedClaim)) {
       throw new AppError({
         status: 400,
         code: "VALIDATION_ERROR",
