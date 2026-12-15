@@ -46,3 +46,16 @@ Após a entrega inicial, a feature `003-product-listing-management` foi reaberta
 
 - **Status direto de conexão (`T047`–`T050`, migração `0005_listing_connection_status`):** Substituídos os estados `DRAFT` (`Rascunho`) e `READY_FOR_INTEGRATION` (`Pronto para integrar`) por `NOT_CONNECTED` (`Não conectado`) e `CONNECTED` (`Conectado`) em `CatalogListingStatus`. Todo Anúncio nasce como `Não conectado` e o botão `Conectar` (em mockup nesta entrega via `POST /api/management/listings/[id]/connect`, substituindo `/ready`) altera o status para `Conectado`.
 - **Observação adicionada em `regression-watch.md`:** `W012` (e `W007` atualizada).
+
+
+## Atualização 2026-12-15 — Convergência Final (`/reversa-sync`)
+
+Consolidação completa da entrega `003-product-listing-management` após as duas reaberturas (`50/50` ações `[X]` em `actions.md` e `50` registros em `progress.jsonl`, sem ações `[ ]` abertas):
+
+| Artefato | Seção | Tipo de impacto | Delta |
+|---|---|---|---|
+| `_reversa_sdd/prd.md` | `#4-escopo-in` | `componente-novo` | Entregue o fluxo completo em 2 etapas (`/gerenciamento/produtos` e `/gerenciamento/anuncios`) com variações/opções, galeria de até 8 imagens e status direto de conexão (`Não conectado` → `Conectado` via botão mockup `Conectar`), mantendo importação reversa fora do MVP. |
+| `_reversa_sdd/sdd/product-listing-management.md` | `#6-requisitos-funcionais` | `componente-novo` | Requisitos `RF-01` a `RF-07` concluídos com suporte a variações (`ProductVariant`, seleção multi-variação com preço/estoque individuais ou repetição do mesmo produto em kits), galeria ordenada de até 8 imagens sem herança da imagem do produto, rótulos `Altura/Largura/Comprimento Embalagem (cm)` e botão mockup `Conectar` (`POST /api/management/listings/[id]/connect`). |
+| `_reversa_sdd/sdd/product-listing-management.md` | `#9-modelo-de-dados` | `componente-novo` | Migrações `0003_product_listing_management`, `0004_product_variants_and_listing_gallery` e `0005_listing_connection_status` aplicadas no PostgreSQL Neon (`neondb`), adicionando `product_variants` e atualizando `CatalogListingStatus` para `NOT_CONNECTED`, `CONNECTED`, `ARCHIVED`. |
+
+- **Watch items vigentes em `_reversa_forward/003-product-listing-management/regression-watch.md`:** `W001`–`W012`.
