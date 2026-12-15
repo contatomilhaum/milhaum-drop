@@ -1,20 +1,22 @@
 import { AppShell } from "@/components/auth/AppShell";
-import { ModulePlaceholder } from "@/components/layout/ModulePlaceholder";
+import { ListingsManagementClient } from "@/components/management/ListingsManagementClient";
 import { requireShellSession } from "@/lib/auth/load-shell-context";
+import { createManagementModule } from "@/modules/management";
 
 export default async function GerenciamentoAnunciosPage() {
   const { publicUser, reauthRequiredCount } = await requireShellSession();
+  const { listingService, productService } = createManagementModule();
+
+  const [initialListings, productsPage] = await Promise.all([
+    listingService.listListings(publicUser.id, { page: 1, pageSize: 10 }),
+    productService.listProducts(publicUser.id, { page: 1, pageSize: 50 }),
+  ]);
 
   return (
     <AppShell user={publicUser} reauthRequiredCount={reauthRequiredCount}>
-      <ModulePlaceholder
-        sectionLabel="Gerenciamento · Anúncios"
-        title="Anúncios e Associações"
-        description="Publique novos anúncios em múltiplos marketplaces em 1 clique e associe anúncios já existentes aos seus produtos internos."
-        highlights={[
-          "Associação e desassociação de anúncios já existentes nas contas conectadas",
-          "Publicação unificada em Mercado Livre, Shopee e TikTok Shop a partir dos produtos internos",
-        ]}
+      <ListingsManagementClient
+        initialListings={initialListings}
+        availableProducts={productsPage.items}
       />
     </AppShell>
   );

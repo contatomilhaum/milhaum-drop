@@ -25,6 +25,17 @@ enum MarketplaceConnectionStatus {
   DISCONNECTED
 }
 
+enum CatalogListingStatus {
+  DRAFT
+  READY_FOR_INTEGRATION
+  ARCHIVED
+}
+
+enum ManagementItemSource {
+  OWN
+  DROPSHIPPING
+}
+
 model User {
   id                  String   @id @default(uuid()) @db.Uuid
   name                String   @db.VarChar(150)
@@ -52,6 +63,9 @@ model User {
   marketplaceConnections MarketplaceConnection[]
   marketplaceOAuthStates MarketplaceOAuthState[]
   marketplaceAuditLogs   MarketplaceAuditLog[]
+  internalProducts       InternalProduct[]
+  catalogListings        CatalogListing[]
+  managementAuditLogs    ManagementAuditLog[]
 
   @@map("users")
 }
@@ -179,4 +193,92 @@ model MarketplaceAuditLog {
   @@index([userId, createdAt])
   @@index([connectionId, createdAt])
   @@map("marketplace_audit_logs")
+}
+
+model InternalProduct {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  internalSku String    @map("internal_sku") @db.VarChar(80)
+  title       String    @db.VarChar(255)
+  imageUrl    String?   @map("image_url")
+  costPrice   Decimal   @map("cost_price") @db.Decimal(12, 2)
+  extraCost   Decimal   @default(0) @map("extra_cost") @db.Decimal(12, 2)
+  brand       String?   @db.VarChar(120)
+  ncm         String?   @db.VarChar(20)
+  weightKg    Decimal?  @map("weight_kg") @db.Decimal(10, 3)
+  heightCm    Decimal?  @map("height_cm") @db.Decimal(10, 2)
+  widthCm     Decimal?  @map("width_cm") @db.Decimal(10, 2)
+  lengthCm    Decimal?  @map("length_cm") @db.Decimal(10, 2)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingItems CatalogListingItem[]
+
+  @@index([userId, deletedAt, createdAt])
+  @@map("internal_products")
+}
+
+model CatalogListing {
+  id                     String               @id @default(uuid()) @db.Uuid
+  userId                 String               @map("user_id") @db.Uuid
+  title                  String               @db.VarChar(255)
+  description            String?
+  imageUrl               String?              @map("image_url")
+  salePrice              Decimal              @map("sale_price") @db.Decimal(12, 2)
+  stockQuantity          Int                  @default(0) @map("stock_quantity")
+  ownProductIds          String[]             @default([]) @map("own_product_ids") @db.Uuid
+  dropshippingProductIds String[]             @default([]) @map("dropshipping_product_ids") @db.Uuid
+  brand                  String?              @db.VarChar(120)
+  ncm                    String?              @db.VarChar(20)
+  weightKg               Decimal?             @map("weight_kg") @db.Decimal(10, 3)
+  heightCm               Decimal?             @map("height_cm") @db.Decimal(10, 2)
+  widthCm                Decimal?             @map("width_cm") @db.Decimal(10, 2)
+  lengthCm               Decimal?             @map("length_cm") @db.Decimal(10, 2)
+  status                 CatalogListingStatus @default(DRAFT)
+  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt              DateTime?            @map("deleted_at") @db.Timestamptz(6)
+
+  user  User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CatalogListingItem[]
+
+  @@index([userId, deletedAt, createdAt])
+  @@index([userId, status])
+  @@map("catalog_listings")
+}
+
+model CatalogListingItem {
+  id                    String               @id @default(uuid()) @db.Uuid
+  listingId             String               @map("listing_id") @db.Uuid
+  sourceType            ManagementItemSource @map("source_type")
+  internalProductId     String?              @map("internal_product_id") @db.Uuid
+  dropshippingProductId String?              @map("dropshipping_product_id") @db.Uuid
+  quantity              Int                  @default(1)
+  sortOrder             Int                  @default(0) @map("sort_order")
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  listing         CatalogListing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  internalProduct InternalProduct? @relation(fields: [internalProductId], references: [id], onDelete: SetNull)
+
+  @@index([listingId, sortOrder])
+  @@index([internalProductId])
+  @@map("catalog_listing_items")
+}
+
+model ManagementAuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  entityType   String   @map("entity_type") @db.VarChar(32)
+  entityId     String?  @map("entity_id") @db.Uuid
+  eventType    String   @map("event_type") @db.VarChar(64)
+  ipAnonymized String?  @map("ip_anonymized") @db.VarChar(64)
+  metadata     Json?    @db.JsonB
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("management_audit_logs")
 }
