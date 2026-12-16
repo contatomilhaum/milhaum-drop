@@ -189,7 +189,7 @@ export class DropshippingCatalogService {
       throw new AppError({
         status: 404,
         code: "SAVED_ITEM_NOT_FOUND",
-        message: "Produto não encontrado na sua lista Meus Anúncios.",
+        message: "Produto não encontrado na sua lista Meus Favoritos.",
       });
     }
 

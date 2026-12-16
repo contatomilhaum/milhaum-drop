@@ -18,7 +18,7 @@ export default async function DropshippingPage() {
     <AppShell user={publicUser} reauthRequiredCount={reauthRequiredCount}>
       <DropshippingHubClient
         initialTab={
-          initialMyListings.totalAllSaved > 0 ? "MY_LISTINGS" : "CATALOG"
+          initialMyListings.totalAllSaved > 0 ? "MY_FAVORITES" : "CATALOG"
         }
         initialCatalog={initialCatalog}
         initialMyListings={initialMyListings}

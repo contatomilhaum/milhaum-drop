@@ -989,7 +989,7 @@ export function ListingFormModal({
                         {prod.sourceType === "DROPSHIPPING" &&
                           prod.isSavedInMyListings && (
                             <span className="ml-2 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                              Meus Anúncios
+                              Meus Favoritos
                             </span>
                           )}
                         {prod.variants.length > 0 && (

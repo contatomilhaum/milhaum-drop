@@ -5,11 +5,10 @@ import type { PublicSupplierProductDto } from "@/modules/dropshipping/types";
 
 interface SupplierProductCardProps {
   product: PublicSupplierProductDto;
-  mode: "CATALOG" | "MY_LISTINGS";
+  mode: "CATALOG" | "MY_FAVORITES";
   isBusy: boolean;
-  onToggleSave?: (product: PublicSupplierProductDto) => void;
-  onRequestRemove?: (product: PublicSupplierProductDto) => void;
-  onCreateAd?: (product: PublicSupplierProductDto) => void;
+  onToggleFavorite: (product: PublicSupplierProductDto) => void;
+  onCreateAd: (product: PublicSupplierProductDto) => void;
 }
 
 function formatBrl(value: number): string {
@@ -23,14 +22,14 @@ export function SupplierProductCard({
   product,
   mode,
   isBusy,
-  onToggleSave,
-  onRequestRemove,
+  onToggleFavorite,
   onCreateAd,
 }: SupplierProductCardProps) {
   const [variantsExpanded, setVariantsExpanded] = useState(false);
 
   const hasVariants = product.variants.length > 0;
   const thumb = product.mainImageUrl ?? product.imageUrls[0] ?? null;
+  const isFavorite = product.isSavedInMyListings || mode === "MY_FAVORITES";
 
   return (
     <article className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md">
@@ -83,17 +82,17 @@ export function SupplierProductCard({
         {(product.brand || product.ncm || product.weightKg !== null) && (
           <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-slate-500">
             {product.brand && (
-              <span className="rounded bg-slate-50 px-2 py-0.5 border border-slate-200">
+              <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5">
                 Marca: {product.brand}
               </span>
             )}
             {product.ncm && (
-              <span className="rounded bg-slate-50 px-2 py-0.5 border border-slate-200">
+              <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5">
                 NCM: {product.ncm}
               </span>
             )}
             {product.weightKg !== null && (
-              <span className="rounded bg-slate-50 px-2 py-0.5 border border-slate-200">
+              <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5">
                 {product.weightKg} kg
               </span>
             )}
@@ -107,7 +106,9 @@ export function SupplierProductCard({
               onClick={() => setVariantsExpanded((prev) => !prev)}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:text-amber-800"
             >
-              <span>{variantsExpanded ? "Ocultar variações" : "Ver variações"}</span>
+              <span>
+                {variantsExpanded ? "Ocultar variações" : "Ver variações"}
+              </span>
               <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800">
                 {product.variants.length}
               </span>
@@ -153,56 +154,52 @@ export function SupplierProductCard({
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-        {mode === "CATALOG" ? (
-          <>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onToggleSave?.(product)}
-              className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                product.isSavedInMyListings
-                  ? "border border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200"
-                  : "bg-slate-900 text-white hover:bg-slate-800"
-              }`}
-            >
-              {isBusy
-                ? "Aguarde..."
-                : product.isSavedInMyListings
-                ? "Remover dos anúncios"
-                : "Adicionar aos anúncios"}
-            </button>
-            {onCreateAd && (
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => onCreateAd(product)}
-                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isBusy ? "Aguarde..." : "Criar Anúncio"}
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onCreateAd?.(product)}
-              className="flex-1 rounded-lg bg-amber-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isBusy ? "Aguarde..." : "Criar Anúncio"}
-            </button>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onRequestRemove?.(product)}
-              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isBusy ? "Aguarde..." : "Remover"}
-            </button>
-          </>
-        )}
+      <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3">
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => onCreateAd(product)}
+          className="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isBusy ? "Aguarde..." : "Adicionar aos anúncios"}
+        </button>
+
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => onToggleFavorite(product)}
+          aria-label={
+            isFavorite
+              ? "Remover de Meus Favoritos"
+              : "Adicionar a Meus Favoritos"
+          }
+          aria-pressed={isFavorite}
+          title={
+            isFavorite
+              ? "Remover de Meus Favoritos"
+              : "Adicionar a Meus Favoritos"
+          }
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+            isFavorite
+              ? "border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100"
+              : "border-slate-300 bg-white text-slate-500 hover:border-rose-300 hover:text-rose-500"
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4"
+            fill={isFavorite ? "currentColor" : "none"}
+            stroke="currentColor"
+            strokeWidth={2}
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"
+            />
+          </svg>
+        </button>
       </div>
     </article>
   );

@@ -25,3 +25,4 @@
 {"ts":"2026-12-16T10:26:00-03:00","action":"T025","status":"done","files":["prisma/migrations/0006_dropshipping_catalog/migration.sql"]}
 {"ts":"2026-12-16T10:26:00-03:00","action":"T026","status":"done","files":["tests/integration/dropshipping-api.test.ts","src/modules/management/types.ts","src/modules/management/prisma-management.repository.ts","tests/helpers/in-memory-management-repository.ts"]}
 {"ts":"2026-12-16T10:26:00-03:00","action":"T027","status":"done","files":["_reversa_forward/004-dropshipping-catalog/onboarding.md"]}
+{"ts":"2026-12-16T12:38:00-03:00","action":"E001","status":"done","files":["src/components/dropshipping/SupplierProductCard.tsx","src/components/dropshipping/RemoverAnuncioModal.tsx","src/components/dropshipping/DropshippingHubClient.tsx","src/app/dropshipping/page.tsx","src/components/management/ListingFormModal.tsx","src/modules/dropshipping/catalog.service.ts"]}

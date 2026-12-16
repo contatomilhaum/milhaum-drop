@@ -11,28 +11,26 @@ import { RemoverAnuncioModal } from "./RemoverAnuncioModal";
 import { SupplierProductCard } from "./SupplierProductCard";
 
 interface DropshippingHubClientProps {
-  initialTab?: "CATALOG" | "MY_LISTINGS";
+  initialTab?: "CATALOG" | "MY_FAVORITES";
   initialCatalog: CatalogPaginatedResult<PublicSupplierProductDto>;
   initialMyListings: MyListingsPaginatedResult;
 }
 
 export function DropshippingHubClient({
-  initialTab = "MY_LISTINGS",
+  initialTab = "MY_FAVORITES",
   initialCatalog,
   initialMyListings,
 }: DropshippingHubClientProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"CATALOG" | "MY_LISTINGS">(
-    initialMyListings.totalAllSaved === 0 && initialTab === "MY_LISTINGS"
-      ? "MY_LISTINGS"
-      : initialTab
+  const [activeTab, setActiveTab] = useState<"CATALOG" | "MY_FAVORITES">(
+    initialTab
   );
 
   const [catalogData, setCatalogData] = useState(initialCatalog);
-  const [myListingsData, setMyListingsData] = useState(initialMyListings);
+  const [myFavoritesData, setMyFavoritesData] = useState(initialMyListings);
 
   const [catalogQuery, setCatalogQuery] = useState("");
-  const [myListingsQuery, setMyListingsQuery] = useState("");
+  const [myFavoritesQuery, setMyFavoritesQuery] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [busyProductId, setBusyProductId] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] =
@@ -84,9 +82,9 @@ export function DropshippingHubClient({
     }
   }
 
-  async function fetchMyListings(params: { q?: string; page?: number }) {
-    const q = params.q ?? myListingsQuery;
-    const page = params.page ?? myListingsData.page;
+  async function fetchMyFavorites(params: { q?: string; page?: number }) {
+    const q = params.q ?? myFavoritesQuery;
+    const page = params.page ?? myFavoritesData.page;
 
     setIsLoading(true);
     setFeedback(null);
@@ -100,23 +98,23 @@ export function DropshippingHubClient({
       if (!res.ok) {
         setFeedback({
           type: "error",
-          text: "Não foi possível carregar seus itens em Meus Anúncios.",
+          text: "Não foi possível carregar seus itens em Meus Favoritos.",
         });
         return;
       }
       const next = (await res.json()) as MyListingsPaginatedResult;
-      setMyListingsData(next);
+      setMyFavoritesData(next);
     } catch {
       setFeedback({
         type: "error",
-        text: "Erro de rede ao consultar Meus Anúncios.",
+        text: "Erro de rede ao consultar Meus Favoritos.",
       });
     } finally {
       setIsLoading(false);
     }
   }
 
-  async function handleToggleCatalogSave(product: PublicSupplierProductDto) {
+  async function handleToggleCatalogFavorite(product: PublicSupplierProductDto) {
     if (anyBusy) return;
     setBusyProductId(product.id);
     setFeedback(null);
@@ -141,7 +139,7 @@ export function DropshippingHubClient({
           type: "error",
           text:
             errPayload?.message ??
-            "Não foi possível atualizar sua lista Meus Anúncios.",
+            "Não foi possível atualizar sua lista Meus Favoritos.",
         });
         return;
       }
@@ -158,26 +156,25 @@ export function DropshippingHubClient({
       setFeedback({
         type: "success",
         text: wasSaved
-          ? `"${product.title}" removido de Meus Anúncios.`
-          : `"${product.title}" adicionado em Meus Anúncios.`,
+          ? `"${product.title}" removido de Meus Favoritos.`
+          : `"${product.title}" adicionado a Meus Favoritos.`,
       });
 
-      // Atualiza Meus Anúncios em segundo plano para manter contagem sincronizada
       const myRes = await fetch(
         `/api/dropshipping/my-listings?${new URLSearchParams({
-          q: myListingsQuery,
-          page: String(myListingsData.page),
+          q: myFavoritesQuery,
+          page: String(myFavoritesData.page),
           pageSize: "10",
         }).toString()}`
       );
       if (myRes.ok) {
         const nextMy = (await myRes.json()) as MyListingsPaginatedResult;
-        setMyListingsData(nextMy);
+        setMyFavoritesData(nextMy);
       }
     } catch {
       setFeedback({
         type: "error",
-        text: "Falha de comunicação ao atualizar Meus Anúncios.",
+        text: "Falha de comunicação ao atualizar Meus Favoritos.",
       });
     } finally {
       setBusyProductId(null);
@@ -201,7 +198,8 @@ export function DropshippingHubClient({
         setFeedback({
           type: "error",
           text:
-            errPayload?.message ?? "Não foi possível remover o item selecionado.",
+            errPayload?.message ??
+            "Não foi possível remover o item selecionado.",
         });
         return;
       }
@@ -210,11 +208,10 @@ export function DropshippingHubClient({
       const removedId = removeTarget.id;
       setRemoveTarget(null);
 
-      // Se era o último item da página N > 1, o backend e o cliente ajustam para N - 1 (RF-04)
       const targetPage =
-        myListingsData.items.length === 1 && myListingsData.page > 1
-          ? myListingsData.page - 1
-          : myListingsData.page;
+        myFavoritesData.items.length === 1 && myFavoritesData.page > 1
+          ? myFavoritesData.page - 1
+          : myFavoritesData.page;
 
       setCatalogData((prev) => ({
         ...prev,
@@ -225,15 +222,15 @@ export function DropshippingHubClient({
         ),
       }));
 
-      await fetchMyListings({ page: targetPage });
+      await fetchMyFavorites({ page: targetPage });
       setFeedback({
         type: "success",
-        text: `"${removedTitle}" foi removido de Meus Anúncios.`,
+        text: `"${removedTitle}" foi removido de Meus Favoritos.`,
       });
     } catch {
       setFeedback({
         type: "error",
-        text: "Erro de rede ao remover o item de Meus Anúncios.",
+        text: "Erro de rede ao remover o item de Meus Favoritos.",
       });
     } finally {
       setIsRemoving(false);
@@ -251,7 +248,7 @@ export function DropshippingHubClient({
   }
 
   const currentSearchValue =
-    activeTab === "CATALOG" ? catalogQuery : myListingsQuery;
+    activeTab === "CATALOG" ? catalogQuery : myFavoritesQuery;
 
   return (
     <div className="space-y-6">
@@ -261,13 +258,15 @@ export function DropshippingHubClient({
             Dropshipping
           </p>
           <h1 className="text-2xl font-bold text-slate-900">
-            Catálogo de Fabricantes &amp; Meus Anúncios
+            Catálogo de Fabricantes &amp; Meus Favoritos
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Escolha produtos dos fabricantes sem imobilizar estoque, confira
-            variações em tempo real e clique em <strong>Criar Anúncio</strong>{" "}
-            para montar seu anúncio. Pedidos aos fabricantes são registrados
-            posteriormente em <strong>Vendas &gt; Meus Pedidos</strong>.
+            Favorite produtos dos fabricantes sem imobilizar estoque, confira
+            variações em tempo real e clique em{" "}
+            <strong>Adicionar aos anúncios</strong> para criar seu anúncio em{" "}
+            <strong>Gerenciamento &gt; Anúncios</strong>. Pedidos aos
+            fabricantes são registrados posteriormente em{" "}
+            <strong>Vendas &gt; Meus Pedidos</strong>.
           </p>
         </div>
       </header>
@@ -277,16 +276,16 @@ export function DropshippingHubClient({
         <button
           type="button"
           onClick={() => {
-            setActiveTab("MY_LISTINGS");
+            setActiveTab("MY_FAVORITES");
             setFeedback(null);
           }}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "MY_LISTINGS"
+            activeTab === "MY_FAVORITES"
               ? "bg-slate-900 text-white"
-              : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
-          Meus Anúncios ({myListingsData.totalAllSaved})
+          Meus Favoritos ({myFavoritesData.totalAllSaved})
         </button>
         <button
           type="button"
@@ -297,7 +296,7 @@ export function DropshippingHubClient({
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
             activeTab === "CATALOG"
               ? "bg-slate-900 text-white"
-              : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
           Catálogo de Fabricantes ({catalogData.total})
@@ -312,7 +311,7 @@ export function DropshippingHubClient({
           if (activeTab === "CATALOG") {
             void fetchCatalog({ q: catalogQuery, page: 1 });
           } else {
-            void fetchMyListings({ q: myListingsQuery, page: 1 });
+            void fetchMyFavorites({ q: myFavoritesQuery, page: 1 });
           }
         }}
         className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center"
@@ -324,7 +323,7 @@ export function DropshippingHubClient({
             if (activeTab === "CATALOG") {
               setCatalogQuery(e.target.value);
             } else {
-              setMyListingsQuery(e.target.value);
+              setMyFavoritesQuery(e.target.value);
             }
           }}
           placeholder="Buscar por nome do produto, fabricante ou SKU..."
@@ -346,8 +345,8 @@ export function DropshippingHubClient({
                 setCatalogQuery("");
                 void fetchCatalog({ q: "", page: 1 });
               } else {
-                setMyListingsQuery("");
-                void fetchMyListings({ q: "", page: 1 });
+                setMyFavoritesQuery("");
+                void fetchMyFavorites({ q: "", page: 1 });
               }
             }}
             className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
@@ -371,15 +370,15 @@ export function DropshippingHubClient({
       )}
 
       {/* Conteúdo da aba ativa */}
-      {activeTab === "MY_LISTINGS" ? (
-        myListingsData.totalAllSaved === 0 ? (
+      {activeTab === "MY_FAVORITES" ? (
+        myFavoritesData.totalAllSaved === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
             <p className="text-base font-semibold text-slate-900">
-              Você ainda não possui anúncios na sua lista.
+              Você ainda não possui produtos em Meus Favoritos.
             </p>
             <p className="mt-1 text-sm text-slate-500">
-              Explore os produtos dos fabricantes parceiros e salve seus
-              preferidos para criar anúncios rapidamente.
+              Explore os produtos dos fabricantes parceiros e clique no ícone de
+              coração para favoritar seus preferidos.
             </p>
             <button
               type="button"
@@ -389,17 +388,17 @@ export function DropshippingHubClient({
               Explorar Catálogo de Fabricantes
             </button>
           </div>
-        ) : myListingsData.items.length === 0 ? (
+        ) : myFavoritesData.items.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
             <p className="text-base font-semibold text-slate-900">
-              Nenhum anúncio encontrado com essa busca.
+              Nenhum favorito encontrado com essa busca.
             </p>
             <button
               type="button"
               disabled={anyBusy}
               onClick={() => {
-                setMyListingsQuery("");
-                void fetchMyListings({ q: "", page: 1 });
+                setMyFavoritesQuery("");
+                void fetchMyFavorites({ q: "", page: 1 });
               }}
               className="mt-4 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
@@ -409,35 +408,35 @@ export function DropshippingHubClient({
         ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {myListingsData.items.map((product) => (
+              {myFavoritesData.items.map((product) => (
                 <SupplierProductCard
                   key={product.id}
                   product={product}
-                  mode="MY_LISTINGS"
+                  mode="MY_FAVORITES"
                   isBusy={
                     isRemoving ||
                     isLoading ||
                     busyProductId === product.id
                   }
-                  onRequestRemove={(item) => setRemoveTarget(item)}
+                  onToggleFavorite={(item) => setRemoveTarget(item)}
                   onCreateAd={handleCreateAd}
                 />
               ))}
             </div>
 
-            {myListingsData.totalPages > 1 && (
+            {myFavoritesData.totalPages > 1 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm">
                 <span className="text-slate-600">
-                  Página <strong>{myListingsData.page}</strong> de{" "}
-                  <strong>{myListingsData.totalPages}</strong> (
-                  {myListingsData.total} itens)
+                  Página <strong>{myFavoritesData.page}</strong> de{" "}
+                  <strong>{myFavoritesData.totalPages}</strong> (
+                  {myFavoritesData.total} itens)
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={anyBusy || myListingsData.page <= 1}
+                    disabled={anyBusy || myFavoritesData.page <= 1}
                     onClick={() =>
-                      void fetchMyListings({ page: myListingsData.page - 1 })
+                      void fetchMyFavorites({ page: myFavoritesData.page - 1 })
                     }
                     className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                   >
@@ -447,10 +446,10 @@ export function DropshippingHubClient({
                     type="button"
                     disabled={
                       anyBusy ||
-                      myListingsData.page >= myListingsData.totalPages
+                      myFavoritesData.page >= myFavoritesData.totalPages
                     }
                     onClick={() =>
-                      void fetchMyListings({ page: myListingsData.page + 1 })
+                      void fetchMyFavorites({ page: myFavoritesData.page + 1 })
                     }
                     className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                   >
@@ -489,7 +488,7 @@ export function DropshippingHubClient({
                 product={product}
                 mode="CATALOG"
                 isBusy={isLoading || busyProductId === product.id}
-                onToggleSave={handleToggleCatalogSave}
+                onToggleFavorite={handleToggleCatalogFavorite}
                 onCreateAd={handleCreateAd}
               />
             ))}

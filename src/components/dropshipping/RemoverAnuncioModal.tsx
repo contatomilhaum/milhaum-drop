@@ -19,26 +19,26 @@ export function RemoverAnuncioModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="remover-anuncio-title"
+      aria-labelledby="remover-favorito-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
     >
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
         <h2
-          id="remover-anuncio-title"
+          id="remover-favorito-title"
           className="text-base font-bold text-slate-900"
         >
-          Remover de Meus Anúncios
+          Remover de Meus Favoritos
         </h2>
         <p className="mt-2 text-sm text-slate-600">
           Deseja remover{" "}
           <strong className="text-slate-900">{product.title}</strong> (
           <span className="font-mono text-xs">{product.supplierSku}</span>) da
-          sua lista pessoal <strong>Meus Anúncios</strong>?
+          sua lista pessoal <strong>Meus Favoritos</strong>?
         </p>
         <p className="mt-2 text-xs text-slate-500">
           Anúncios que você já criou em Gerenciamento continuarão intactos, e
-          você poderá adicionar este item novamente pelo Catálogo de Fabricantes
-          quando quiser.
+          você poderá favoritar este item novamente pelo Catálogo de
+          Fabricantes quando quiser.
         </p>
 
         <div className="mt-5 flex justify-end gap-2">

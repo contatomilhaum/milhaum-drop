@@ -34,3 +34,11 @@ Foi entregue o módulo **Dropshipping** do **milhaum** (`004-dropshipping-catalo
 - `_reversa_forward/004-dropshipping-catalog/regression-watch.md`
 - `_reversa_forward/004-dropshipping-catalog/requirements.md`
 - `_reversa_forward/004-dropshipping-catalog/progress.jsonl`
+
+
+## Atualização 2026-12-16 — Emenda E001 ("Meus Favoritos" e Inversão dos Botões do Card)
+
+- **Renomeação para `"Meus Favoritos"`:** A lista pessoal salva no módulo Dropshipping (`/dropshipping`) e a badge correspondente no seletor do `ListingFormModal` passaram a se chamar **`Meus Favoritos`** (em substituição a `"Meus Anúncios"`), evitando duplicidade conceitual com o módulo `Gerenciamento > Anúncios` (`003`).
+- **Inversão dos botões em `SupplierProductCard.tsx`:**
+  - O botão principal grande mantém o rótulo **`Adicionar aos anúncios`**, mas agora executa diretamente o fluxo de criação de anúncio (`/gerenciamento/anuncios?dropshippingProductId=<id>`).
+  - O botão secundário passa a ser um ícone de **coração** (preenchido quando já salvo em `Meus Favoritos`, e apenas com bordas/vazio quando não salvo) responsável por adicionar ou remover o produto de **`Meus Favoritos`** (com confirmação via modal `RemoverAnuncioModal` ao remover da aba `Meus Favoritos`).

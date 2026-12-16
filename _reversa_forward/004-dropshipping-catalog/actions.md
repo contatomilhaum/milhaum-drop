@@ -64,6 +64,12 @@
 | T026 | Executar suíte completa de verificação (`npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run build`) após última edição de código | T005, T006, T007, T008, T024, T025 | - | `tests/integration/dropshipping-api.test.ts` | 🟢 | [X] |
 | T027 | Atualizar `onboarding.md` com resultados finais de verificação | T026 | - | `_reversa_forward/004-dropshipping-catalog/onboarding.md` | 🟢 | [X] |
 
+## Emendas
+
+| ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
+|---|---|---|---|---|---|---|
+| E001 | Renomear `"Meus Anúncios"` para `"Meus Favoritos"` em `/dropshipping`, `ListingFormModal.tsx` e mensagens de `catalog.service.ts`, e inverter os botões do card: botão principal `"Adicionar aos anúncios"` criando anúncio em `/gerenciamento/anuncios` e botão coração (preenchido quando favoritado, contorno quando vazio) alternando `"Meus Favoritos"` | T027 | - | `src/components/dropshipping/SupplierProductCard.tsx` | 🟢 | [X] |
+
 ## Notas de execução
 
 <!-- Reservado para /reversa-coding registrar observações de execução. -->
