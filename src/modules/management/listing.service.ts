@@ -1,4 +1,8 @@
 import { AppError } from "@/lib/http/error-response";
+import type {
+  SupplierProductRecord,
+  SupplierVariantInventoryRecord,
+} from "@/modules/dropshipping/types";
 import { ManagementAuditService } from "./audit.service";
 import {
   createListingSchema,
@@ -7,17 +11,25 @@ import {
   normalizeListingImageUrls,
   resolveListingAttributes,
   updateListingSchema,
+  type AttributeInheritableProduct,
   type CatalogListingLinkedProductSummaryDto,
   type CatalogListingRecord,
   type CatalogListingStatus,
   type InternalProductRecord,
   type ListingPublicationHook,
+  type ManagementItemSource,
   type ManagementRepository,
   type PaginatedResult,
   type ProductVariantRecord,
   type PublicCatalogListingDto,
   type ReadyListingSnapshot,
 } from "./types";
+
+export interface DropshippingCatalogLookup {
+  findCatalogProductsByIds(
+    supplierProductIds: string[]
+  ): Promise<SupplierProductRecord[]>;
+}
 
 function formatDecimalForHook(
   value: number | null | undefined,
@@ -32,31 +44,111 @@ function formatDecimalForHook(
  */
 export class NoopListingPublicationHook implements ListingPublicationHook {
   async onListingReadyForIntegration(): Promise<void> {
-    // Intencionalmente vazio em 003-product-listing-management.
+    // Intencionalmente vazio até etapa dedicada de publicação multi-canal.
   }
 }
 
-interface ResolvedOwnSelectionItem {
-  product: InternalProductRecord;
-  variant: ProductVariantRecord | null;
+type ResolvedSelectionItem =
+  | {
+      sourceType: "OWN";
+      sourceKey: string;
+      product: InternalProductRecord;
+      variant: ProductVariantRecord | null;
+      quantity: number;
+      salePrice: number | null;
+      stockQuantity: number | null;
+    }
+  | {
+      sourceType: "DROPSHIPPING";
+      sourceKey: string;
+      product: SupplierProductRecord;
+      variant: SupplierVariantInventoryRecord | null;
+      quantity: number;
+      salePrice: number | null;
+      stockQuantity: number | null;
+    };
+
+function toInheritableArgs(items: ResolvedSelectionItem[]): Array<{
+  sourceKey: string;
+  product: AttributeInheritableProduct;
+  variant: { costPrice: number | null; extraCost: number | null } | null;
+  quantity: number;
+}> {
+  return items.map((item) => {
+    if (item.sourceType === "OWN") {
+      return {
+        sourceKey: item.sourceKey,
+        product: item.product,
+        variant: item.variant,
+        quantity: item.quantity,
+      };
+    }
+    return {
+      sourceKey: item.sourceKey,
+      product: {
+        id: item.product.id,
+        costPrice: item.product.baseCostPrice,
+        extraCost: 0,
+        brand: item.product.brand,
+        ncm: item.product.ncm,
+        weightKg: item.product.weightKg,
+        heightCm: item.product.heightCm,
+        widthCm: item.product.widthCm,
+        lengthCm: item.product.lengthCm,
+      },
+      variant: item.variant
+        ? { costPrice: item.variant.costPrice, extraCost: 0 }
+        : null,
+      quantity: item.quantity,
+    };
+  });
+}
+
+function toDbListingItems(
+  items: ResolvedSelectionItem[],
+  isKit: boolean
+): Array<{
+  sourceType: ManagementItemSource;
+  internalProductId: string | null;
+  productVariantId: string | null;
+  dropshippingProductId: string | null;
+  supplierVariantId: string | null;
   quantity: number;
   salePrice: number | null;
   stockQuantity: number | null;
+  sortOrder: number;
+}> {
+  return items.map((item, idx) => ({
+    sourceType: item.sourceType,
+    internalProductId: item.sourceType === "OWN" ? item.product.id : null,
+    productVariantId:
+      item.sourceType === "OWN" ? (item.variant?.id ?? null) : null,
+    dropshippingProductId:
+      item.sourceType === "DROPSHIPPING" ? item.product.id : null,
+    supplierVariantId:
+      item.sourceType === "DROPSHIPPING" ? (item.variant?.id ?? null) : null,
+    quantity: item.quantity,
+    salePrice: isKit ? null : item.salePrice,
+    stockQuantity: isKit ? null : item.stockQuantity,
+    sortOrder: idx,
+  }));
 }
 
 export class ListingService {
   constructor(
     private readonly repo: ManagementRepository,
     private readonly audit: ManagementAuditService,
-    private readonly publicationHook: ListingPublicationHook
+    private readonly publicationHook: ListingPublicationHook,
+    private readonly dropshippingLookup?: DropshippingCatalogLookup
   ) {}
 
   private async toPublicDto(
     record: CatalogListingRecord,
-    productsById?: Map<string, InternalProductRecord>
+    ownProductsById?: Map<string, InternalProductRecord>,
+    dropshippingProductsById?: Map<string, SupplierProductRecord>
   ): Promise<PublicCatalogListingDto> {
-    let resolvedMap = productsById;
-    if (!resolvedMap) {
+    let resolvedOwnMap = ownProductsById;
+    if (!resolvedOwnMap) {
       const ownIds = Array.from(
         new Set(
           record.items
@@ -68,40 +160,63 @@ export class ListingService {
         record.userId,
         ownIds
       );
-      resolvedMap = new Map(loaded.map((p) => [p.id, p]));
+      resolvedOwnMap = new Map(loaded.map((p) => [p.id, p]));
+    }
+
+    let resolvedDropMap = dropshippingProductsById;
+    if (!resolvedDropMap) {
+      const dropIds = Array.from(
+        new Set([
+          ...record.dropshippingProductIds,
+          ...record.items
+            .map((it) => it.dropshippingProductId)
+            .filter((id): id is string => Boolean(id)),
+        ])
+      );
+      if (dropIds.length > 0 && this.dropshippingLookup) {
+        const loadedDrop =
+          await this.dropshippingLookup.findCatalogProductsByIds(dropIds);
+        resolvedDropMap = new Map(loadedDrop.map((p) => [p.id, p]));
+      } else {
+        resolvedDropMap = new Map();
+      }
     }
 
     const linkedProducts: CatalogListingLinkedProductSummaryDto[] = [];
-    const itemsForCalc: Array<{
-      product: InternalProductRecord;
-      variant: ProductVariantRecord | null;
-      quantity: number;
-    }> = [];
+    const distinctKeys = new Set<string>();
+    const distinctRawIds: string[] = [];
+    const unitCosts: number[] = [];
+    let allQuantitiesOne = true;
 
     for (const item of record.items) {
       if (item.sourceType === "OWN" && item.internalProductId) {
-        const prod = resolvedMap.get(item.internalProductId);
+        const prod = resolvedOwnMap.get(item.internalProductId);
         if (prod) {
           const variant = item.productVariantId
             ? prod.variants.find((v) => v.id === item.productVariantId) ?? null
             : null;
-          itemsForCalc.push({
-            product: prod,
-            variant,
-            quantity: item.quantity,
-          });
+          distinctKeys.add(`OWN:${prod.id}`);
+          if (!distinctRawIds.includes(prod.id)) distinctRawIds.push(prod.id);
+          if (item.quantity !== 1) allQuantitiesOne = false;
+
+          const cost = variant?.costPrice ?? prod.costPrice;
+          const extra = variant?.extraCost ?? prod.extraCost;
+          unitCosts.push((cost + extra) * item.quantity);
+
           linkedProducts.push({
             id: prod.id,
             productVariantId: variant?.id ?? item.productVariantId ?? null,
+            supplierVariantId: null,
             variantSku: variant?.variantSku ?? null,
             variantLabel: variant?.label ?? null,
             variantAttributes: variant?.attributes ?? null,
             sourceType: "OWN",
             internalSku: prod.internalSku,
             title: prod.title,
+            description: null,
             imageUrl: variant?.imageUrl ?? prod.imageUrl,
-            costPrice: variant?.costPrice ?? prod.costPrice,
-            extraCost: variant?.extraCost ?? prod.extraCost,
+            costPrice: cost,
+            extraCost: extra,
             quantity: item.quantity,
             salePrice: item.salePrice,
             stockQuantity: item.stockQuantity,
@@ -113,29 +228,64 @@ export class ListingService {
             lengthCm: prod.lengthCm,
           });
         }
+      } else if (
+        item.sourceType === "DROPSHIPPING" &&
+        item.dropshippingProductId
+      ) {
+        const dropProd = resolvedDropMap.get(item.dropshippingProductId);
+        if (dropProd) {
+          const variant = item.supplierVariantId
+            ? dropProd.variants.find((v) => v.id === item.supplierVariantId) ??
+              null
+            : null;
+          distinctKeys.add(`DROP:${dropProd.id}`);
+          if (!distinctRawIds.includes(dropProd.id)) {
+            distinctRawIds.push(dropProd.id);
+          }
+          if (item.quantity !== 1) allQuantitiesOne = false;
+
+          const cost = variant?.costPrice ?? dropProd.baseCostPrice;
+          unitCosts.push(cost * item.quantity);
+
+          linkedProducts.push({
+            id: dropProd.id,
+            productVariantId: null,
+            supplierVariantId: variant?.id ?? item.supplierVariantId ?? null,
+            variantSku: variant?.variantSku ?? null,
+            variantLabel: variant?.variantName ?? null,
+            variantAttributes: variant?.attributes ?? null,
+            sourceType: "DROPSHIPPING",
+            internalSku: dropProd.supplierSku,
+            title: dropProd.title,
+            description: dropProd.description,
+            imageUrl:
+              variant?.imageUrl ??
+              dropProd.mainImageUrl ??
+              dropProd.imageUrls[0] ??
+              null,
+            costPrice: cost,
+            extraCost: 0,
+            quantity: item.quantity,
+            salePrice: item.salePrice,
+            stockQuantity: item.stockQuantity,
+            brand: dropProd.brand,
+            ncm: dropProd.ncm,
+            weightKg: dropProd.weightKg,
+            heightCm: dropProd.heightCm,
+            widthCm: dropProd.widthCm,
+            lengthCm: dropProd.lengthCm,
+          });
+        }
       }
     }
 
-    const dropshippingCount = (record.dropshippingProductIds ?? []).length;
-    const distinctOwnIds = Array.from(
-      new Set(itemsForCalc.map((i) => i.product.id))
-    );
     const isSingleProduct =
-      !record.isKit &&
-      dropshippingCount === 0 &&
-      distinctOwnIds.length === 1 &&
-      itemsForCalc.every((i) => i.quantity === 1);
-
-    const unitCosts = itemsForCalc.map((item) => {
-      const c = item.variant?.costPrice ?? item.product.costPrice;
-      const e = item.variant?.extraCost ?? item.product.extraCost;
-      return (c + e) * item.quantity;
-    });
+      !record.isKit && distinctKeys.size === 1 && allQuantitiesOne;
 
     const totalProductCost =
-      itemsForCalc.length === 0
+      unitCosts.length === 0
         ? 0
-        : isSingleProduct && itemsForCalc.length > 1
+        : isSingleProduct && unitCosts.length > 1
         ? Math.round(Math.min(...unitCosts) * 100) / 100
         : Math.round(unitCosts.reduce((acc, c) => acc + c, 0) * 100) / 100;
 
@@ -152,7 +302,7 @@ export class ListingService {
       dropshippingProductIds: record.dropshippingProductIds ?? [],
       linkedProducts,
       isSingleProduct,
-      inheritedFromProductId: isSingleProduct ? distinctOwnIds[0] : null,
+      inheritedFromProductId: isSingleProduct ? distinctRawIds[0] ?? null : null,
       totalProductCost,
       brand: record.brand,
       ncm: record.ncm,
@@ -195,14 +345,31 @@ export class ListingService {
         )
       )
     );
-    const loadedProducts = await this.repo.findProductsByIdsForUser(
-      userId,
-      allOwnIds
+    const allDropIds = Array.from(
+      new Set(
+        items.flatMap((l) => [
+          ...l.dropshippingProductIds,
+          ...l.items
+            .map((it) => it.dropshippingProductId)
+            .filter((id): id is string => Boolean(id)),
+        ])
+      )
     );
-    const productsById = new Map(loadedProducts.map((p) => [p.id, p]));
+
+    const [loadedOwn, loadedDrop] = await Promise.all([
+      this.repo.findProductsByIdsForUser(userId, allOwnIds),
+      allDropIds.length > 0 && this.dropshippingLookup
+        ? this.dropshippingLookup.findCatalogProductsByIds(allDropIds)
+        : Promise.resolve([]),
+    ]);
+
+    const ownProductsById = new Map(loadedOwn.map((p) => [p.id, p]));
+    const dropProductsById = new Map(loadedDrop.map((p) => [p.id, p]));
 
     const dtos = await Promise.all(
-      items.map((item) => this.toPublicDto(item, productsById))
+      items.map((item) =>
+        this.toPublicDto(item, ownProductsById, dropProductsById)
+      )
     );
 
     return {
@@ -223,7 +390,8 @@ export class ListingService {
       salePrice?: number | null;
       stockQuantity?: number | null;
     }>
-  ): Promise<ResolvedOwnSelectionItem[]> {
+  ): Promise<ResolvedSelectionItem[]> {
+    if (ownProducts.length === 0) return [];
     const requestedIds = Array.from(
       new Set(ownProducts.map((item) => item.productId))
     );
@@ -243,7 +411,7 @@ export class ListingService {
       });
     }
 
-    const resolved: ResolvedOwnSelectionItem[] = [];
+    const resolved: ResolvedSelectionItem[] = [];
     for (const entry of ownProducts) {
       const product = byId.get(entry.productId)!;
       let variant: ProductVariantRecord | null = null;
@@ -260,6 +428,74 @@ export class ListingService {
         }
       }
       resolved.push({
+        sourceType: "OWN",
+        sourceKey: `OWN:${product.id}`,
+        product,
+        variant,
+        quantity: entry.quantity,
+        salePrice: entry.salePrice ?? null,
+        stockQuantity: entry.stockQuantity ?? null,
+      });
+    }
+
+    return resolved;
+  }
+
+  private async loadAndValidateDropshippingItems(
+    dropshippingProducts: Array<{
+      productId: string;
+      supplierVariantId?: string | null;
+      quantity: number;
+      salePrice?: number | null;
+      stockQuantity?: number | null;
+    }>
+  ): Promise<ResolvedSelectionItem[]> {
+    if (dropshippingProducts.length === 0) return [];
+    if (!this.dropshippingLookup) {
+      throw new AppError({
+        status: 503,
+        code: "DROPSHIPPING_UNAVAILABLE",
+        message: "Catálogo de Dropshipping indisponível no momento.",
+      });
+    }
+
+    const requestedIds = Array.from(
+      new Set(dropshippingProducts.map((item) => item.productId))
+    );
+    const records =
+      await this.dropshippingLookup.findCatalogProductsByIds(requestedIds);
+    const byId = new Map(records.map((r) => [r.id, r]));
+
+    if (byId.size !== requestedIds.length) {
+      throw new AppError({
+        status: 400,
+        code: "VALIDATION_ERROR",
+        field: "dropshippingProducts",
+        message:
+          "Um ou mais produtos de dropshipping selecionados não estão disponíveis no catálogo.",
+      });
+    }
+
+    const resolved: ResolvedSelectionItem[] = [];
+    for (const entry of dropshippingProducts) {
+      const product = byId.get(entry.productId)!;
+      let variant: SupplierVariantInventoryRecord | null = null;
+      if (entry.supplierVariantId) {
+        variant =
+          product.variants.find((v) => v.id === entry.supplierVariantId) ??
+          null;
+        if (!variant) {
+          throw new AppError({
+            status: 400,
+            code: "VALIDATION_ERROR",
+            field: "dropshippingProducts",
+            message: `A variação selecionada não pertence ao produto de fabricante "${product.supplierSku}".`,
+          });
+        }
+      }
+      resolved.push({
+        sourceType: "DROPSHIPPING",
+        sourceKey: `DROP:${product.id}`,
         product,
         variant,
         quantity: entry.quantity,
@@ -273,7 +509,7 @@ export class ListingService {
 
   private computeEffectiveListingModeAndPricing(params: {
     requestedIsKit?: boolean;
-    items: ResolvedOwnSelectionItem[];
+    items: ResolvedSelectionItem[];
     fallbackSalePrice: number;
     fallbackStockQuantity: number;
   }): {
@@ -281,17 +517,17 @@ export class ListingService {
     salePrice: number;
     stockQuantity: number;
   } {
-    const distinctProductIds = Array.from(
-      new Set(params.items.map((i) => i.product.id))
+    const distinctKeys = Array.from(
+      new Set(params.items.map((i) => i.sourceKey))
     );
 
     const inferredIsKit =
       params.requestedIsKit !== undefined
-        ? params.requestedIsKit || distinctProductIds.length > 1
-        : distinctProductIds.length > 1 ||
+        ? params.requestedIsKit || distinctKeys.length > 1
+        : distinctKeys.length > 1 ||
           params.items.some((i) => i.quantity > 1);
 
-    if (!inferredIsKit && distinctProductIds.length === 1) {
+    if (!inferredIsKit && distinctKeys.length === 1) {
       const prices = params.items
         .map((i) => i.salePrice)
         .filter((p): p is number => p !== null);
@@ -322,7 +558,23 @@ export class ListingService {
     ipAddress: string | null | undefined
   ): Promise<PublicCatalogListingDto> {
     const parsed = createListingSchema.parse(rawInput);
-    const items = await this.loadAndValidateOwnItems(userId, parsed.ownProducts);
+
+    const dropInput =
+      parsed.dropshippingProducts.length > 0
+        ? parsed.dropshippingProducts
+        : parsed.dropshippingProductIds.map((productId) => ({
+            productId,
+            supplierVariantId: null,
+            quantity: 1,
+            salePrice: null,
+            stockQuantity: null,
+          }));
+
+    const [ownItems, dropItems] = await Promise.all([
+      this.loadAndValidateOwnItems(userId, parsed.ownProducts),
+      this.loadAndValidateDropshippingItems(dropInput),
+    ]);
+    const items = [...ownItems, ...dropItems];
 
     const { isKit, salePrice, stockQuantity } =
       this.computeEffectiveListingModeAndPricing({
@@ -334,7 +586,7 @@ export class ListingService {
 
     const resolved = resolveListingAttributes({
       isKit,
-      products: items,
+      products: toInheritableArgs(items),
       input: {
         brand: parsed.brand,
         ncm: parsed.ncm,
@@ -345,14 +597,28 @@ export class ListingService {
       },
     });
 
-    // Galeria de até 8 imagens preenchida exclusivamente no Anúncio (4b — sem herança automática do Produto)
+    // Descrição herda do único produto de dropshipping quando não informada (3a).
+    const inheritedDescription =
+      resolved.isSingleProduct &&
+      !parsed.description &&
+      items[0]?.sourceType === "DROPSHIPPING"
+        ? items[0].product.description
+        : null;
+    const effectiveDescription =
+      parsed.description ?? inheritedDescription ?? null;
+
+    // Galeria de até 8 imagens preenchida exclusivamente no Anúncio (4b — sem herança automática obrigatória)
     const imageUrls = normalizeListingImageUrls(
       parsed.imageUrls,
       parsed.imageUrl
     );
     const imageUrl = imageUrls[0] ?? null;
 
-    if (resolved.isSingleProduct && parsed.syncSingleProductAttributes) {
+    if (
+      resolved.isSingleProduct &&
+      parsed.syncSingleProductAttributes &&
+      items[0]?.sourceType === "OWN"
+    ) {
       const single = items[0].product;
       await this.repo.updateProduct(single.id, {
         brand: resolved.brand,
@@ -364,28 +630,25 @@ export class ListingService {
       });
     }
 
-    const ownProductIds = Array.from(new Set(items.map((i) => i.product.id)));
+    const ownProductIds = Array.from(
+      new Set(ownItems.map((i) => i.product.id))
+    );
+    const dropshippingProductIds = Array.from(
+      new Set(dropItems.map((i) => i.product.id))
+    );
+
     const created = await this.repo.createListing({
       userId,
       title: parsed.title,
-      description: parsed.description ?? null,
+      description: effectiveDescription,
       imageUrl,
       imageUrls,
       isKit,
       salePrice,
       stockQuantity,
       ownProductIds,
-      dropshippingProductIds: [],
-      items: items.map((item, idx) => ({
-        sourceType: "OWN",
-        internalProductId: item.product.id,
-        productVariantId: item.variant?.id ?? null,
-        dropshippingProductId: null,
-        quantity: item.quantity,
-        salePrice: isKit ? null : item.salePrice,
-        stockQuantity: isKit ? null : item.stockQuantity,
-        sortOrder: idx,
-      })),
+      dropshippingProductIds,
+      items: toDbListingItems(items, isKit),
       brand: resolved.brand,
       ncm: resolved.ncm,
       weightKg: resolved.weightKg,
@@ -403,6 +666,7 @@ export class ListingService {
       ipAddress,
       metadata: {
         ownProductCount: ownProductIds.length,
+        dropshippingProductCount: dropshippingProductIds.length,
         itemsCount: items.length,
         isKit,
         imagesCount: imageUrls.length,
@@ -441,7 +705,29 @@ export class ListingService {
           stockQuantity: it.stockQuantity,
         }));
 
-    if (effectiveOwnInput.length === 0) {
+    const effectiveDropInput =
+      parsed.dropshippingProducts ??
+      (parsed.dropshippingProductIds
+        ? parsed.dropshippingProductIds.map((productId) => ({
+            productId,
+            supplierVariantId: null,
+            quantity: 1,
+            salePrice: null,
+            stockQuantity: null,
+          }))
+        : existing.items
+            .filter(
+              (it) => it.sourceType === "DROPSHIPPING" && it.dropshippingProductId
+            )
+            .map((it) => ({
+              productId: it.dropshippingProductId!,
+              supplierVariantId: it.supplierVariantId,
+              quantity: it.quantity,
+              salePrice: it.salePrice,
+              stockQuantity: it.stockQuantity,
+            })));
+
+    if (effectiveOwnInput.length === 0 && effectiveDropInput.length === 0) {
       throw new AppError({
         status: 400,
         code: "VALIDATION_ERROR",
@@ -450,7 +736,12 @@ export class ListingService {
       });
     }
 
-    const items = await this.loadAndValidateOwnItems(userId, effectiveOwnInput);
+    const [ownItems, dropItems] = await Promise.all([
+      this.loadAndValidateOwnItems(userId, effectiveOwnInput),
+      this.loadAndValidateDropshippingItems(effectiveDropInput),
+    ]);
+    const items = [...ownItems, ...dropItems];
+
     const { isKit, salePrice, stockQuantity } =
       this.computeEffectiveListingModeAndPricing({
         requestedIsKit:
@@ -462,7 +753,7 @@ export class ListingService {
 
     const resolved = resolveListingAttributes({
       isKit,
-      products: items,
+      products: toInheritableArgs(items),
       input: {
         brand: parsed.brand !== undefined ? parsed.brand : existing.brand,
         ncm: parsed.ncm !== undefined ? parsed.ncm : existing.ncm,
@@ -483,7 +774,11 @@ export class ListingService {
         : existing.imageUrls;
     const imageUrl = imageUrls[0] ?? null;
 
-    if (resolved.isSingleProduct && parsed.syncSingleProductAttributes) {
+    if (
+      resolved.isSingleProduct &&
+      parsed.syncSingleProductAttributes &&
+      items[0]?.sourceType === "OWN"
+    ) {
       const single = items[0].product;
       await this.repo.updateProduct(single.id, {
         brand: resolved.brand,
@@ -495,7 +790,18 @@ export class ListingService {
       });
     }
 
-    const ownProductIds = Array.from(new Set(items.map((i) => i.product.id)));
+    const itemsWereUpdated =
+      parsed.ownProducts !== undefined ||
+      parsed.dropshippingProducts !== undefined ||
+      parsed.dropshippingProductIds !== undefined;
+
+    const ownProductIds = Array.from(
+      new Set(ownItems.map((i) => i.product.id))
+    );
+    const dropshippingProductIds = Array.from(
+      new Set(dropItems.map((i) => i.product.id))
+    );
+
     const updated = await this.repo.updateListing(listingId, {
       title: parsed.title,
       description: parsed.description,
@@ -504,20 +810,11 @@ export class ListingService {
       isKit,
       salePrice,
       stockQuantity,
-      ownProductIds: parsed.ownProducts ? ownProductIds : undefined,
-      dropshippingProductIds: parsed.dropshippingProductIds,
-      items: parsed.ownProducts
-        ? items.map((item, idx) => ({
-            sourceType: "OWN",
-            internalProductId: item.product.id,
-            productVariantId: item.variant?.id ?? null,
-            dropshippingProductId: null,
-            quantity: item.quantity,
-            salePrice: isKit ? null : item.salePrice,
-            stockQuantity: isKit ? null : item.stockQuantity,
-            sortOrder: idx,
-          }))
+      ownProductIds: itemsWereUpdated ? ownProductIds : undefined,
+      dropshippingProductIds: itemsWereUpdated
+        ? dropshippingProductIds
         : undefined,
+      items: itemsWereUpdated ? toDbListingItems(items, isKit) : undefined,
       brand: resolved.brand,
       ncm: resolved.ncm,
       weightKg: resolved.weightKg,

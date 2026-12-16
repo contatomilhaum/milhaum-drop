@@ -18,11 +18,14 @@ const MIME_EXTENSION_MAP: Record<SupportedImageMime, string> = {
   "image/webp": "webp",
 };
 
+export type StorageImageFolder = "products" | "dropshipping";
+
 export interface UploadImageInput {
   userId: string;
   fileName: string;
   mimeType: SupportedImageMime;
   buffer: Buffer;
+  folder?: StorageImageFolder;
 }
 
 export interface UploadImageResult {
@@ -150,10 +153,16 @@ export function validateProductImageBuffer(
   return detected;
 }
 
-function buildSafeObjectKey(userId: string, mimeType: SupportedImageMime): string {
-  const safeUser = userId.replace(/[^a-zA-Z0-9_-]/g, "");
+function buildSafeObjectKey(
+  userId: string,
+  mimeType: SupportedImageMime,
+  folder: StorageImageFolder = "products"
+): string {
+  const safeFolder: StorageImageFolder =
+    folder === "dropshipping" ? "dropshipping" : "products";
+  const safeUser = userId.replace(/[^a-zA-Z0-9_-]/g, "") || "catalog";
   const ext = MIME_EXTENSION_MAP[mimeType];
-  return `products/${safeUser}/${randomUUID()}.${ext}`;
+  return `${safeFolder}/${safeUser}/${randomUUID()}.${ext}`;
 }
 
 export class VercelBlobStorageProvider implements ObjectStorageProvider {
@@ -163,7 +172,7 @@ export class VercelBlobStorageProvider implements ObjectStorageProvider {
   ) {}
 
   async uploadProductImage(input: UploadImageInput): Promise<UploadImageResult> {
-    const key = buildSafeObjectKey(input.userId, input.mimeType);
+    const key = buildSafeObjectKey(input.userId, input.mimeType, input.folder);
     const endpoint = `https://blob.vercel-storage.com/${key}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15_000);
@@ -226,7 +235,7 @@ export class LocalDiskStorageProvider implements ObjectStorageProvider {
   constructor(private readonly baseDir = path.join(process.cwd(), "public")) {}
 
   async uploadProductImage(input: UploadImageInput): Promise<UploadImageResult> {
-    const key = buildSafeObjectKey(input.userId, input.mimeType);
+    const key = buildSafeObjectKey(input.userId, input.mimeType, input.folder);
     const fullPath = path.join(this.baseDir, "uploads", key);
     await mkdir(path.dirname(fullPath), { recursive: true });
     await writeFile(fullPath, input.buffer);

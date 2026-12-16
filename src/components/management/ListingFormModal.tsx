@@ -1,16 +1,51 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import type { PublicSupplierProductDto } from "@/modules/dropshipping/types";
 import {
   MAX_LISTING_IMAGES,
+  type ManagementItemSource,
   type PublicCatalogListingDto,
   type PublicInternalProductDto,
 } from "@/modules/management/types";
 
+interface SelectableVariantDraft {
+  variantId: string;
+  variantSku: string;
+  label: string;
+  effectiveCostPrice: number;
+  effectiveExtraCost: number;
+  inStock: boolean;
+  stockDisplay?: string;
+}
+
+interface SelectableProductDraft {
+  sourceType: ManagementItemSource;
+  sourceKey: string;
+  id: string;
+  sku: string;
+  title: string;
+  description: string | null;
+  imageUrl: string | null;
+  costPrice: number;
+  extraCost: number;
+  brand: string | null;
+  ncm: string | null;
+  weightKg: number | null;
+  heightCm: number | null;
+  widthCm: number | null;
+  lengthCm: number | null;
+  supplierName?: string;
+  isSavedInMyListings?: boolean;
+  updatedAt: string;
+  variants: SelectableVariantDraft[];
+}
+
 interface KitItemDraft {
   localKey: string;
-  product: PublicInternalProductDto;
-  productVariantId: string | null;
+  product: SelectableProductDraft;
+  variantId: string | null;
   quantity: number;
 }
 
@@ -22,11 +57,15 @@ interface VariationOfferDraft {
   selected: boolean;
   salePrice: string;
   stockQuantity: string;
+  inStock: boolean;
+  stockDisplay?: string;
 }
 
 interface ListingFormModalProps {
   listing: PublicCatalogListingDto | null;
   availableProducts: PublicInternalProductDto[];
+  availableDropshippingProducts?: PublicSupplierProductDto[];
+  preselectedDropshippingProductId?: string | null;
   onClose: () => void;
   onSaved: (listing: PublicCatalogListingDto, isEdit: boolean) => void;
 }
@@ -42,13 +81,82 @@ function formatBrl(value: number): string {
   });
 }
 
+function fromOwnProduct(
+  p: PublicInternalProductDto
+): SelectableProductDraft {
+  return {
+    sourceType: "OWN",
+    sourceKey: `OWN:${p.id}`,
+    id: p.id,
+    sku: p.internalSku,
+    title: p.title,
+    description: null,
+    imageUrl: p.imageUrl,
+    costPrice: p.costPrice,
+    extraCost: p.extraCost,
+    brand: p.brand,
+    ncm: p.ncm,
+    weightKg: p.weightKg,
+    heightCm: p.heightCm,
+    widthCm: p.widthCm,
+    lengthCm: p.lengthCm,
+    updatedAt: p.updatedAt,
+    variants: p.variants.map((v) => ({
+      variantId: v.id,
+      variantSku: v.variantSku,
+      label: v.label,
+      effectiveCostPrice: v.effectiveCostPrice,
+      effectiveExtraCost: v.effectiveExtraCost,
+      inStock: true,
+    })),
+  };
+}
+
+function fromDropshippingProduct(
+  p: PublicSupplierProductDto
+): SelectableProductDraft {
+  return {
+    sourceType: "DROPSHIPPING",
+    sourceKey: `DROPSHIPPING:${p.id}`,
+    id: p.id,
+    sku: p.supplierSku,
+    title: p.title,
+    description: p.description,
+    imageUrl: p.mainImageUrl ?? p.imageUrls[0] ?? null,
+    costPrice: p.baseCostPrice,
+    extraCost: 0,
+    brand: p.brand,
+    ncm: p.ncm,
+    weightKg: p.weightKg,
+    heightCm: p.heightCm,
+    widthCm: p.widthCm,
+    lengthCm: p.lengthCm,
+    supplierName: p.supplierName,
+    isSavedInMyListings: p.isSavedInMyListings,
+    updatedAt: p.updatedAt,
+    variants: p.variants.map((v) => ({
+      variantId: v.id,
+      variantSku: v.variantSku,
+      label: v.variantName,
+      effectiveCostPrice: v.costPrice,
+      effectiveExtraCost: 0,
+      inStock: v.inStock,
+      stockDisplay: v.stockDisplay,
+    })),
+  };
+}
+
 function makeStubProduct(
   lp: PublicCatalogListingDto["linkedProducts"][number]
-): PublicInternalProductDto {
+): SelectableProductDraft {
+  const variantId = lp.supplierVariantId ?? lp.productVariantId;
   return {
+    sourceType: lp.sourceType,
+    sourceKey: `${lp.sourceType}:${lp.id}`,
     id: lp.id,
-    internalSku: lp.internalSku ?? "SKU",
+    sku: lp.internalSku ?? "SKU",
     title: lp.title,
+    description: lp.description ?? null,
     imageUrl: lp.imageUrl,
     costPrice: lp.costPrice,
     extraCost: lp.extraCost,
@@ -58,41 +166,64 @@ function makeStubProduct(
     heightCm: lp.heightCm,
     widthCm: lp.widthCm,
     lengthCm: lp.lengthCm,
-    variationAttributes: [],
-    variants: lp.productVariantId
+    updatedAt: "",
+    variants: variantId
       ? [
           {
-            id: lp.productVariantId,
+            variantId,
             variantSku: lp.variantSku ?? "VAR",
             label: lp.variantLabel ?? "Variação",
-            attributes: lp.variantAttributes ?? {},
-            costPrice: lp.costPrice,
-            extraCost: lp.extraCost,
             effectiveCostPrice: lp.costPrice,
             effectiveExtraCost: lp.extraCost,
-            imageUrl: lp.imageUrl,
+            inStock: true,
           },
         ]
       : [],
-    linkedListingsCount: 1,
-    createdAt: "",
-    updatedAt: "",
   };
 }
 
 export function ListingFormModal({
   listing,
   availableProducts,
+  availableDropshippingProducts = [],
+  preselectedDropshippingProductId = null,
   onClose,
   onSaved,
 }: ListingFormModalProps) {
   const isEdit = Boolean(listing);
-  const productsById = useMemo(
-    () => new Map(availableProducts.map((p) => [p.id, p])),
+
+  const ownSelectable = useMemo(
+    () => availableProducts.map(fromOwnProduct),
     [availableProducts]
   );
+  const dropSelectable = useMemo(
+    () => availableDropshippingProducts.map(fromDropshippingProduct),
+    [availableDropshippingProducts]
+  );
 
-  const [sourceTab, setSourceTab] = useState<"OWN" | "DROPSHIPPING">("OWN");
+  const productsBySourceKey = useMemo(() => {
+    const map = new Map<string, SelectableProductDraft>();
+    for (const p of ownSelectable) map.set(p.sourceKey, p);
+    for (const p of dropSelectable) map.set(p.sourceKey, p);
+    return map;
+  }, [ownSelectable, dropSelectable]);
+
+  const preselectedDropProduct = useMemo(() => {
+    if (listing || !preselectedDropshippingProductId) return null;
+    return (
+      productsBySourceKey.get(
+        `DROPSHIPPING:${preselectedDropshippingProductId}`
+      ) ?? null
+    );
+  }, [listing, preselectedDropshippingProductId, productsBySourceKey]);
+
+  const [sourceTab, setSourceTab] = useState<ManagementItemSource>(() => {
+    if (preselectedDropProduct) return "DROPSHIPPING";
+    if (listing?.linkedProducts.some((lp) => lp.sourceType === "DROPSHIPPING")) {
+      return "DROPSHIPPING";
+    }
+    return "OWN";
+  });
   const [productFilter, setProductFilter] = useState("");
 
   // Estado inicial de modo (unitário vs kit)
@@ -100,34 +231,60 @@ export function ListingFormModal({
 
   // Produto único selecionado (quando !isKit)
   const [singleProduct, setSingleProduct] =
-    useState<PublicInternalProductDto | null>(() => {
+    useState<SelectableProductDraft | null>(() => {
+      if (preselectedDropProduct) return preselectedDropProduct;
       if (!listing || listing.isKit || listing.linkedProducts.length === 0) {
         return null;
       }
       const first = listing.linkedProducts[0];
-      return productsById.get(first.id) ?? makeStubProduct(first);
+      return (
+        productsBySourceKey.get(`${first.sourceType}:${first.id}`) ??
+        makeStubProduct(first)
+      );
     });
 
   // Ofertas por variação quando produto único tem variações (2a)
   const [variationOffers, setVariationOffers] = useState<VariationOfferDraft[]>(
     () => {
+      if (preselectedDropProduct) {
+        return preselectedDropProduct.variants.map((v) => ({
+          variantId: v.variantId,
+          variantSku: v.variantSku,
+          label: v.label,
+          effectiveCost: v.effectiveCostPrice + v.effectiveExtraCost,
+          selected: v.inStock,
+          salePrice: "",
+          stockQuantity: "0",
+          inStock: v.inStock,
+          stockDisplay: v.stockDisplay,
+        }));
+      }
       if (!listing || listing.isKit || listing.linkedProducts.length === 0) {
         return [];
       }
       const first = listing.linkedProducts[0];
-      const prod = productsById.get(first.id) ?? makeStubProduct(first);
+      const prod =
+        productsBySourceKey.get(`${first.sourceType}:${first.id}`) ??
+        makeStubProduct(first);
       if (prod.variants.length === 0) return [];
 
       const existingByVarId = new Map(
         listing.linkedProducts
-          .filter((lp) => lp.productVariantId)
-          .map((lp) => [lp.productVariantId!, lp])
+          .map((lp) => ({
+            varId: lp.supplierVariantId ?? lp.productVariantId,
+            lp,
+          }))
+          .filter(
+            (entry): entry is { varId: string; lp: typeof first } =>
+              Boolean(entry.varId)
+          )
+          .map((entry) => [entry.varId, entry.lp])
       );
 
       return prod.variants.map((v) => {
-        const matched = existingByVarId.get(v.id);
+        const matched = existingByVarId.get(v.variantId);
         return {
-          variantId: v.id,
+          variantId: v.variantId,
           variantSku: v.variantSku,
           label: v.label,
           effectiveCost: v.effectiveCostPrice + v.effectiveExtraCost,
@@ -141,6 +298,8 @@ export function ListingFormModal({
             matched?.stockQuantity !== undefined
               ? String(matched.stockQuantity)
               : String(listing.stockQuantity),
+          inStock: v.inStock,
+          stockDisplay: v.stockDisplay,
         };
       });
     }
@@ -150,9 +309,13 @@ export function ListingFormModal({
   const [kitItems, setKitItems] = useState<KitItemDraft[]>(() => {
     if (!listing || !listing.isKit) return [];
     return listing.linkedProducts.map((lp, idx) => ({
-      localKey: `kit-init-${idx}-${lp.id}-${lp.productVariantId ?? "none"}`,
-      product: productsById.get(lp.id) ?? makeStubProduct(lp),
-      productVariantId: lp.productVariantId,
+      localKey: `kit-init-${idx}-${lp.sourceType}-${lp.id}-${
+        lp.supplierVariantId ?? lp.productVariantId ?? "none"
+      }`,
+      product:
+        productsBySourceKey.get(`${lp.sourceType}:${lp.id}`) ??
+        makeStubProduct(lp),
+      variantId: lp.supplierVariantId ?? lp.productVariantId,
       quantity: lp.quantity,
     }));
   });
@@ -166,20 +329,36 @@ export function ListingFormModal({
   );
   const [pendingImageUrl, setPendingImageUrl] = useState("");
 
-  const [title, setTitle] = useState(listing?.title ?? "");
-  const [description, setDescription] = useState(listing?.description ?? "");
+  const [title, setTitle] = useState(
+    () => listing?.title ?? preselectedDropProduct?.title ?? ""
+  );
+  const [description, setDescription] = useState(
+    () => listing?.description ?? preselectedDropProduct?.description ?? ""
+  );
   const [salePrice, setSalePrice] = useState(
     listing ? String(listing.salePrice) : ""
   );
   const [stockQuantity, setStockQuantity] = useState(
     listing ? String(listing.stockQuantity) : "0"
   );
-  const [brand, setBrand] = useState(listing?.brand ?? "");
-  const [ncm, setNcm] = useState(listing?.ncm ?? "");
-  const [weightKg, setWeightKg] = useState(toStr(listing?.weightKg));
-  const [heightCm, setHeightCm] = useState(toStr(listing?.heightCm));
-  const [widthCm, setWidthCm] = useState(toStr(listing?.widthCm));
-  const [lengthCm, setLengthCm] = useState(toStr(listing?.lengthCm));
+  const [brand, setBrand] = useState(
+    () => listing?.brand ?? preselectedDropProduct?.brand ?? ""
+  );
+  const [ncm, setNcm] = useState(
+    () => listing?.ncm ?? preselectedDropProduct?.ncm ?? ""
+  );
+  const [weightKg, setWeightKg] = useState(() =>
+    toStr(listing?.weightKg ?? preselectedDropProduct?.weightKg)
+  );
+  const [heightCm, setHeightCm] = useState(() =>
+    toStr(listing?.heightCm ?? preselectedDropProduct?.heightCm)
+  );
+  const [widthCm, setWidthCm] = useState(() =>
+    toStr(listing?.widthCm ?? preselectedDropProduct?.widthCm)
+  );
+  const [lengthCm, setLengthCm] = useState(() =>
+    toStr(listing?.lengthCm ?? preselectedDropProduct?.lengthCm)
+  );
   const [syncSingleProductAttributes, setSyncSingleProductAttributes] =
     useState(false);
 
@@ -190,7 +369,7 @@ export function ListingFormModal({
   // Mantém variações atualizadas caso a lista de produtos seja recarregada ao abrir o modal
   useEffect(() => {
     if (isKit || !singleProduct) return;
-    const fresh = productsById.get(singleProduct.id);
+    const fresh = productsBySourceKey.get(singleProduct.sourceKey);
     if (!fresh) return;
     if (
       fresh.updatedAt !== singleProduct.updatedAt ||
@@ -202,35 +381,49 @@ export function ListingFormModal({
       );
       setVariationOffers(
         fresh.variants.map((v) => {
-          const prevVo = existingByVarId.get(v.id);
+          const prevVo = existingByVarId.get(v.variantId);
           return (
             prevVo ?? {
-              variantId: v.id,
+              variantId: v.variantId,
               variantSku: v.variantSku,
               label: v.label,
               effectiveCost: v.effectiveCostPrice + v.effectiveExtraCost,
-              selected: !listing,
+              selected: !listing && v.inStock,
               salePrice: salePrice || "",
               stockQuantity: stockQuantity || "0",
+              inStock: v.inStock,
+              stockDisplay: v.stockDisplay,
             }
           );
         })
       );
     }
-  }, [productsById, isKit, singleProduct, variationOffers, listing, salePrice, stockQuantity]);
+  }, [
+    productsBySourceKey,
+    isKit,
+    singleProduct,
+    variationOffers,
+    listing,
+    salePrice,
+    stockQuantity,
+  ]);
 
   const hasSingleProductWithVariants =
     !isKit && singleProduct !== null && singleProduct.variants.length > 0;
   const isSingleProductInheritance = !isKit && singleProduct !== null;
 
+  const activeSourceList =
+    sourceTab === "OWN" ? ownSelectable : dropSelectable;
+
   // Produto NUNCA some da lista de escolha ao ser adicionado!
   const filteredProducts = useMemo(() => {
     const q = productFilter.trim().toLowerCase();
-    return availableProducts.filter((p) => {
+    return activeSourceList.filter((p) => {
       if (!q) return true;
       if (
-        p.internalSku.toLowerCase().includes(q) ||
-        p.title.toLowerCase().includes(q)
+        p.sku.toLowerCase().includes(q) ||
+        p.title.toLowerCase().includes(q) ||
+        (p.supplierName && p.supplierName.toLowerCase().includes(q))
       ) {
         return true;
       }
@@ -240,7 +433,7 @@ export function ListingFormModal({
           v.label.toLowerCase().includes(q)
       );
     });
-  }, [availableProducts, productFilter]);
+  }, [activeSourceList, productFilter]);
 
   const totalCost = useMemo(() => {
     if (!isKit) {
@@ -263,8 +456,8 @@ export function ListingFormModal({
     return (
       Math.round(
         kitItems.reduce((acc, item) => {
-          const variant = item.productVariantId
-            ? item.product.variants.find((v) => v.id === item.productVariantId)
+          const variant = item.variantId
+            ? item.product.variants.find((v) => v.variantId === item.variantId)
             : undefined;
           const cost = variant
             ? variant.effectiveCostPrice + variant.effectiveExtraCost
@@ -275,8 +468,15 @@ export function ListingFormModal({
     );
   }, [isKit, singleProduct, variationOffers, kitItems]);
 
-  function applyInheritanceFromSingle(prod: PublicInternalProductDto) {
+  function applyInheritanceFromSingle(prod: SelectableProductDraft) {
     if (!title.trim()) setTitle(prod.title);
+    if (
+      prod.sourceType === "DROPSHIPPING" &&
+      !description.trim() &&
+      prod.description
+    ) {
+      setDescription(prod.description);
+    }
     setBrand(prod.brand ?? "");
     setNcm(prod.ncm ?? "");
     setWeightKg(toStr(prod.weightKg));
@@ -286,20 +486,22 @@ export function ListingFormModal({
   }
 
   function buildOffersForProduct(
-    prod: PublicInternalProductDto
+    prod: SelectableProductDraft
   ): VariationOfferDraft[] {
     return prod.variants.map((v) => ({
-      variantId: v.id,
+      variantId: v.variantId,
       variantSku: v.variantSku,
       label: v.label,
       effectiveCost: v.effectiveCostPrice + v.effectiveExtraCost,
-      selected: true,
+      selected: prod.sourceType === "DROPSHIPPING" ? v.inStock : true,
       salePrice: salePrice || "",
       stockQuantity: stockQuantity || "0",
+      inStock: v.inStock,
+      stockDisplay: v.stockDisplay,
     }));
   }
 
-  function handleAddProduct(prod: PublicInternalProductDto) {
+  function handleAddProduct(prod: SelectableProductDraft) {
     setErrorMsg(null);
 
     // 1º produto adicionado e ainda não está em modo Kit
@@ -310,7 +512,7 @@ export function ListingFormModal({
       return;
     }
 
-    // Já havia 1 produto e o usuário adicionou mais um (mesmo produto p/ outra variação ou outro produto) -> promove para Kit!
+    // Já havia 1 produto e o usuário adicionou mais um -> promove para Kit!
     if (!isKit && singleProduct) {
       const firstItems: KitItemDraft[] = [];
       if (singleProduct.variants.length > 0) {
@@ -320,7 +522,7 @@ export function ListingFormModal({
             firstItems.push({
               localKey: `kit-${Date.now()}-${Math.random()}`,
               product: singleProduct,
-              productVariantId: sv.variantId,
+              variantId: sv.variantId,
               quantity: 1,
             });
           }
@@ -328,7 +530,7 @@ export function ListingFormModal({
           firstItems.push({
             localKey: `kit-${Date.now()}-${Math.random()}`,
             product: singleProduct,
-            productVariantId: singleProduct.variants[0].id,
+            variantId: singleProduct.variants[0].variantId,
             quantity: 1,
           });
         }
@@ -336,7 +538,7 @@ export function ListingFormModal({
         firstItems.push({
           localKey: `kit-${Date.now()}-${Math.random()}`,
           product: singleProduct,
-          productVariantId: null,
+          variantId: null,
           quantity: 1,
         });
       }
@@ -344,8 +546,8 @@ export function ListingFormModal({
       const nextVariantId =
         prod.variants.length > 0
           ? prod.variants.find(
-              (v) => !firstItems.some((fi) => fi.productVariantId === v.id)
-            )?.id ?? prod.variants[0].id
+              (v) => !firstItems.some((fi) => fi.variantId === v.variantId)
+            )?.variantId ?? prod.variants[0].variantId
           : null;
 
       setIsKit(true);
@@ -356,7 +558,7 @@ export function ListingFormModal({
         {
           localKey: `kit-${Date.now()}-${Math.random()}`,
           product: prod,
-          productVariantId: nextVariantId,
+          variantId: nextVariantId,
           quantity: 1,
         },
       ]);
@@ -375,8 +577,8 @@ export function ListingFormModal({
     const nextVariantId =
       prod.variants.length > 0
         ? prod.variants.find(
-            (v) => !kitItems.some((ki) => ki.productVariantId === v.id)
-          )?.id ?? prod.variants[0].id
+            (v) => !kitItems.some((ki) => ki.variantId === v.variantId)
+          )?.variantId ?? prod.variants[0].variantId
         : null;
 
     setKitItems((prev) => [
@@ -384,7 +586,7 @@ export function ListingFormModal({
       {
         localKey: `kit-${Date.now()}-${Math.random()}`,
         product: prod,
-        productVariantId: nextVariantId,
+        variantId: nextVariantId,
         quantity: 1,
       },
     ]);
@@ -421,7 +623,9 @@ export function ListingFormModal({
     const trimmed = pendingImageUrl.trim();
     if (!trimmed) return;
     if (imageUrls.length >= MAX_LISTING_IMAGES) {
-      setErrorMsg(`Cada anúncio aceita no máximo ${MAX_LISTING_IMAGES} imagens.`);
+      setErrorMsg(
+        `Cada anúncio aceita no máximo ${MAX_LISTING_IMAGES} imagens.`
+      );
       return;
     }
     setErrorMsg(null);
@@ -484,7 +688,7 @@ export function ListingFormModal({
     if (isSubmitting || isUploading) return;
     setErrorMsg(null);
 
-    let ownProductsPayload: Array<{
+    const ownProductsPayload: Array<{
       productId: string;
       productVariantId?: string | null;
       quantity: number;
@@ -492,9 +696,19 @@ export function ListingFormModal({
       stockQuantity?: string | number | null;
     }> = [];
 
+    const dropshippingProductsPayload: Array<{
+      productId: string;
+      supplierVariantId?: string | null;
+      quantity: number;
+      salePrice?: string | number | null;
+      stockQuantity?: string | number | null;
+    }> = [];
+
     if (!isKit) {
       if (!singleProduct) {
-        setErrorMsg("Selecione pelo menos 1 produto próprio para criar o anúncio.");
+        setErrorMsg(
+          "Selecione pelo menos 1 produto próprio ou de dropshipping para criar o anúncio."
+        );
         return;
       }
       if (singleProduct.variants.length > 0) {
@@ -511,32 +725,61 @@ export function ListingFormModal({
             return;
           }
         }
-        ownProductsPayload = selectedVars.map((sv) => ({
-          productId: singleProduct.id,
-          productVariantId: sv.variantId,
-          quantity: 1,
-          salePrice: sv.salePrice.trim().replace(",", "."),
-          stockQuantity: sv.stockQuantity.trim() || "0",
-        }));
+
+        for (const sv of selectedVars) {
+          if (singleProduct.sourceType === "OWN") {
+            ownProductsPayload.push({
+              productId: singleProduct.id,
+              productVariantId: sv.variantId,
+              quantity: 1,
+              salePrice: sv.salePrice.trim().replace(",", "."),
+              stockQuantity: sv.stockQuantity.trim() || "0",
+            });
+          } else {
+            dropshippingProductsPayload.push({
+              productId: singleProduct.id,
+              supplierVariantId: sv.variantId,
+              quantity: 1,
+              salePrice: sv.salePrice.trim().replace(",", "."),
+              stockQuantity: sv.stockQuantity.trim() || "0",
+            });
+          }
+        }
       } else {
-        ownProductsPayload = [
-          {
+        if (singleProduct.sourceType === "OWN") {
+          ownProductsPayload.push({
             productId: singleProduct.id,
             productVariantId: null,
             quantity: 1,
-          },
-        ];
+          });
+        } else {
+          dropshippingProductsPayload.push({
+            productId: singleProduct.id,
+            supplierVariantId: null,
+            quantity: 1,
+          });
+        }
       }
     } else {
       if (kitItems.length === 0) {
         setErrorMsg("Adicione pelo menos 1 item ao Kit.");
         return;
       }
-      ownProductsPayload = kitItems.map((ki) => ({
-        productId: ki.product.id,
-        productVariantId: ki.productVariantId,
-        quantity: ki.quantity,
-      }));
+      for (const ki of kitItems) {
+        if (ki.product.sourceType === "OWN") {
+          ownProductsPayload.push({
+            productId: ki.product.id,
+            productVariantId: ki.variantId,
+            quantity: ki.quantity,
+          });
+        } else {
+          dropshippingProductsPayload.push({
+            productId: ki.product.id,
+            supplierVariantId: ki.variantId,
+            quantity: ki.quantity,
+          });
+        }
+      }
     }
 
     setIsSubmitting(true);
@@ -553,16 +796,17 @@ export function ListingFormModal({
           ? 0
           : Number(stockQuantity || 0),
         ownProducts: ownProductsPayload,
-        dropshippingProductIds: [],
+        dropshippingProducts: dropshippingProductsPayload,
         brand: brand.trim() || null,
         ncm: ncm.trim() || null,
         weightKg: weightKg.trim() || null,
         heightCm: heightCm.trim() || null,
         widthCm: widthCm.trim() || null,
         lengthCm: lengthCm.trim() || null,
-        syncSingleProductAttributes: isSingleProductInheritance
-          ? syncSingleProductAttributes
-          : false,
+        syncSingleProductAttributes:
+          isSingleProductInheritance && singleProduct?.sourceType === "OWN"
+            ? syncSingleProductAttributes
+            : false,
       };
 
       const res = await fetch(
@@ -578,7 +822,9 @@ export function ListingFormModal({
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data?.error?.message ?? "Não foi possível salvar o anúncio.");
+        setErrorMsg(
+          data?.error?.message ?? "Não foi possível salvar o anúncio."
+        );
         return;
       }
 
@@ -643,107 +889,146 @@ export function ListingFormModal({
                   1. Origem dos Produtos do Anúncio
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Selecione 1 produto (com suas variações) ou adicione múltiplas vezes — inclusive o mesmo produto com variações diferentes — para montar um Kit.
+                  Selecione 1 produto próprio ou de Dropshipping (com suas
+                  variações) ou adicione múltiplas vezes para montar um Kit.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-semibold">
                   <button
                     type="button"
-                    onClick={() => setSourceTab("OWN")}
+                    onClick={() => {
+                      setSourceTab("OWN");
+                      setProductFilter("");
+                    }}
                     className={`rounded-lg px-3 py-1.5 transition ${
                       sourceTab === "OWN"
                         ? "bg-white text-slate-900 shadow-sm"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    Produtos Próprios
+                    Produtos Próprios ({ownSelectable.length})
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSourceTab("DROPSHIPPING")}
+                    onClick={() => {
+                      setSourceTab("DROPSHIPPING");
+                      setProductFilter("");
+                    }}
                     className={`rounded-lg px-3 py-1.5 transition ${
                       sourceTab === "DROPSHIPPING"
                         ? "bg-white text-slate-900 shadow-sm"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    Dropshipping (Em breve)
+                    Dropshipping ({dropSelectable.length})
                   </button>
                 </div>
               </div>
             </div>
 
-            {sourceTab === "OWN" ? (
-              <div className="mt-3 space-y-3">
-                <input
-                  type="search"
-                  value={productFilter}
-                  onChange={(e) => setProductFilter(e.target.value)}
-                  placeholder="Filtrar produtos próprios por SKU, título ou variação..."
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-                />
+            <div className="mt-3 space-y-3">
+              <input
+                type="search"
+                value={productFilter}
+                onChange={(e) => setProductFilter(e.target.value)}
+                placeholder={
+                  sourceTab === "OWN"
+                    ? "Filtrar produtos próprios por SKU, título ou variação..."
+                    : "Filtrar produtos de Dropshipping por SKU, título, variação ou fabricante..."
+                }
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              />
 
-                {availableProducts.length === 0 ? (
+              {activeSourceList.length === 0 ? (
+                sourceTab === "OWN" ? (
                   <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-                    Você ainda não cadastrou produtos próprios. Cadastre primeiro em{" "}
-                    <strong>Gerenciamento &gt; Produtos</strong>.
+                    Você ainda não cadastrou produtos próprios. Cadastre primeiro
+                    em <strong>Gerenciamento &gt; Produtos</strong>.
                   </p>
                 ) : (
-                  <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
-                    {filteredProducts.slice(0, 25).map((prod) => (
-                      <div
-                        key={prod.id}
-                        className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs"
-                      >
-                        <div className="min-w-0 pr-3">
-                          <span className="font-mono font-semibold text-emerald-700">
-                            {prod.internalSku}
-                          </span>{" "}
-                          <span className="font-medium text-slate-900">
-                            {prod.title}
-                          </span>
-                          <span className="ml-2 text-slate-500">
-                            ({formatBrl(prod.costPrice + prod.extraCost)})
-                          </span>
-                          {prod.variants.length > 0 && (
-                            <span className="ml-2 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                              {prod.variants.length} variação(ões)
+                  <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                    Nenhum produto disponível no catálogo de Dropshipping no
+                    momento. Explore em{" "}
+                    <Link
+                      href="/dropshipping"
+                      className="font-semibold text-amber-700 underline"
+                    >
+                      Dropshipping
+                    </Link>
+                    .
+                  </p>
+                )
+              ) : filteredProducts.length === 0 ? (
+                <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                  Nenhum item encontrado com esse filtro.
+                </p>
+              ) : (
+                <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                  {filteredProducts.slice(0, 25).map((prod) => (
+                    <div
+                      key={prod.sourceKey}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0 pr-3">
+                        <span
+                          className={`font-mono font-semibold ${
+                            prod.sourceType === "DROPSHIPPING"
+                              ? "text-amber-700"
+                              : "text-emerald-700"
+                          }`}
+                        >
+                          {prod.sku}
+                        </span>{" "}
+                        <span className="font-medium text-slate-900">
+                          {prod.title}
+                        </span>
+                        <span className="ml-2 text-slate-500">
+                          ({formatBrl(prod.costPrice + prod.extraCost)})
+                        </span>
+                        {prod.sourceType === "DROPSHIPPING" &&
+                          prod.isSavedInMyListings && (
+                            <span className="ml-2 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                              Meus Anúncios
                             </span>
                           )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleAddProduct(prod)}
-                          className="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1 font-semibold text-white hover:bg-slate-800"
-                        >
-                          {isKit || singleProduct ? "+ Adicionar ao Kit" : "Selecionar"}
-                        </button>
+                        {prod.variants.length > 0 && (
+                          <span className="ml-2 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                            {prod.variants.length} variação(ões)
+                          </span>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-600">
-                <p className="font-semibold text-slate-800">
-                  Catálogo de Dropshipping · Disponível após módulo Dropshipping
-                </p>
-                <p className="mt-1">
-                  A estrutura de banco de dados (`dropshipping_product_ids`) já está criada e preparada neste anúncio para receber os itens do catálogo de fabricantes na próxima entrega.
-                </p>
-              </div>
-            )}
+                      <button
+                        type="button"
+                        onClick={() => handleAddProduct(prod)}
+                        className="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1 font-semibold text-white hover:bg-slate-800"
+                      >
+                        {isKit || singleProduct
+                          ? "+ Adicionar ao Kit"
+                          : "Selecionar"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {/* Visualização dos itens vinculados: Modo Unitário vs Modo Kit */}
             {!isKit && singleProduct && (
               <div className="mt-4 border-t border-slate-100 pt-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs">
                   <div>
+                    <span className="mr-1.5 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-700 border border-slate-200">
+                      {singleProduct.sourceType === "DROPSHIPPING"
+                        ? "Dropshipping"
+                        : "Próprio"}
+                    </span>
                     <span className="font-mono font-semibold text-emerald-800">
-                      {singleProduct.internalSku}
+                      {singleProduct.sku}
                     </span>{" "}
-                    <strong className="text-slate-900">{singleProduct.title}</strong>
+                    <strong className="text-slate-900">
+                      {singleProduct.title}
+                    </strong>
                     <span className="ml-2 text-slate-600">
                       · Custo base: {formatBrl(totalCost)}
                     </span>
@@ -835,7 +1120,19 @@ export function ListingFormModal({
                                 {vo.label}
                               </strong>
                               <span className="block font-mono text-[11px] text-slate-500">
-                                {vo.variantSku} · Custo {formatBrl(vo.effectiveCost)}
+                                {vo.variantSku} · Custo{" "}
+                                {formatBrl(vo.effectiveCost)}
+                                {vo.stockDisplay !== undefined && (
+                                  <span
+                                    className={`ml-1.5 font-sans font-semibold ${
+                                      vo.inStock
+                                        ? "text-emerald-700"
+                                        : "text-rose-700"
+                                    }`}
+                                  >
+                                    · Estoque fab.: {vo.stockDisplay}
+                                  </span>
+                                )}
                               </span>
                             </span>
                           </label>
@@ -898,7 +1195,9 @@ export function ListingFormModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                     Itens do Kit ({kitItems.length}) · Custo somado:{" "}
-                    <span className="text-slate-900">{formatBrl(totalCost)}</span>
+                    <span className="text-slate-900">
+                      {formatBrl(totalCost)}
+                    </span>
                   </p>
                   {kitItems.length <= 1 && (
                     <button
@@ -923,7 +1222,9 @@ export function ListingFormModal({
 
                 {kitItems.length === 0 ? (
                   <p className="mt-2 text-xs text-slate-500">
-                    Clique em &ldquo;+ Adicionar ao Kit&rdquo; na lista acima para compor seu kit (você pode repetir o mesmo produto escolhendo variações diferentes em cada linha).
+                    Clique em &ldquo;+ Adicionar ao Kit&rdquo; na lista acima
+                    para compor seu kit (você pode misturar produtos próprios e
+                    de Dropshipping ou repetir variações).
                   </p>
                 ) : (
                   <div className="mt-2 space-y-2">
@@ -933,8 +1234,13 @@ export function ListingFormModal({
                         className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-xs"
                       >
                         <div className="min-w-0 flex-1">
+                          <span className="mr-1.5 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-700 border border-slate-200">
+                            {ki.product.sourceType === "DROPSHIPPING"
+                              ? "Drop"
+                              : "Próprio"}
+                          </span>
                           <span className="font-mono font-semibold text-emerald-800">
-                            {ki.product.internalSku}
+                            {ki.product.sku}
                           </span>{" "}
                           <span className="font-medium text-slate-900">
                             {ki.product.title}
@@ -943,15 +1249,14 @@ export function ListingFormModal({
 
                         {ki.product.variants.length > 0 && (
                           <select
-                            value={ki.productVariantId ?? ""}
+                            value={ki.variantId ?? ""}
                             onChange={(e) =>
                               setKitItems((prev) =>
                                 prev.map((item) =>
                                   item.localKey === ki.localKey
                                     ? {
                                         ...item,
-                                        productVariantId:
-                                          e.target.value || null,
+                                        variantId: e.target.value || null,
                                       }
                                     : item
                                 )
@@ -960,7 +1265,7 @@ export function ListingFormModal({
                             className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
                           >
                             {ki.product.variants.map((v) => (
-                              <option key={v.id} value={v.id}>
+                              <option key={v.variantId} value={v.variantId}>
                                 {v.label} ({v.variantSku})
                               </option>
                             ))}
@@ -1082,7 +1387,8 @@ export function ListingFormModal({
                   {MAX_LISTING_IMAGES})
                 </label>
                 <p className="text-xs text-slate-500">
-                  Adicione até {MAX_LISTING_IMAGES} imagens próprias deste anúncio (a primeira será a capa).
+                  Adicione até {MAX_LISTING_IMAGES} imagens próprias deste
+                  anúncio (a primeira será a capa).
                 </p>
               </div>
               <label
@@ -1217,12 +1523,16 @@ export function ListingFormModal({
             >
               {isSingleProductInheritance ? (
                 <span>
-                  <strong>Anúncio de produto único:</strong> características herdadas automaticamente de{" "}
-                  <strong>{singleProduct.internalSku}</strong>. Se faltar algum dado ou quiser ajustar, você pode editar aqui ou no Produto.
+                  <strong>Anúncio de produto único:</strong> características
+                  herdadas automaticamente de{" "}
+                  <strong>{singleProduct.sku}</strong>. Se faltar algum dado ou
+                  quiser ajustar, você pode editar aqui.
                 </span>
               ) : (
                 <span>
-                  <strong>Modo Kit / Múltiplos itens:</strong> preencha abaixo as características consolidadas (marca, NCM, peso e dimensões da embalagem) deste anúncio.
+                  <strong>Modo Kit / Múltiplos itens:</strong> preencha abaixo
+                  as características consolidadas (marca, NCM, peso e dimensões
+                  da embalagem) deste anúncio.
                 </span>
               )}
             </div>
@@ -1304,21 +1614,23 @@ export function ListingFormModal({
               </div>
             </div>
 
-            {isSingleProductInheritance && singleProduct && (
-              <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={syncSingleProductAttributes}
-                  onChange={(e) =>
-                    setSyncSingleProductAttributes(e.target.checked)
-                  }
-                />
-                <span>
-                  Aplicar alterações dessas características também no Produto vinculado (
-                  {singleProduct.internalSku})
-                </span>
-              </label>
-            )}
+            {isSingleProductInheritance &&
+              singleProduct &&
+              singleProduct.sourceType === "OWN" && (
+                <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={syncSingleProductAttributes}
+                    onChange={(e) =>
+                      setSyncSingleProductAttributes(e.target.checked)
+                    }
+                  />
+                  <span>
+                    Aplicar alterações dessas características também no Produto
+                    vinculado ({singleProduct.sku})
+                  </span>
+                </label>
+              )}
           </div>
 
           <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">

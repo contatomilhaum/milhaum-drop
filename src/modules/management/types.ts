@@ -92,6 +92,7 @@ export interface CatalogListingItemRecord {
   internalProductId: string | null;
   productVariantId: string | null;
   dropshippingProductId: string | null;
+  supplierVariantId: string | null;
   quantity: number;
   salePrice: number | null;
   stockQuantity: number | null;
@@ -101,12 +102,14 @@ export interface CatalogListingItemRecord {
 export interface CatalogListingLinkedProductSummaryDto {
   id: string;
   productVariantId: string | null;
+  supplierVariantId?: string | null;
   variantSku: string | null;
   variantLabel: string | null;
   variantAttributes: Record<string, string> | null;
   sourceType: ManagementItemSource;
   internalSku: string | null;
   title: string;
+  description?: string | null;
   imageUrl: string | null;
   costPrice: number;
   extraCost: number;
@@ -309,6 +312,7 @@ export interface CreateListingData {
     internalProductId: string | null;
     productVariantId: string | null;
     dropshippingProductId: string | null;
+    supplierVariantId?: string | null;
     quantity: number;
     salePrice: number | null;
     stockQuantity: number | null;
@@ -338,6 +342,7 @@ export interface UpdateListingData {
     internalProductId: string | null;
     productVariantId: string | null;
     dropshippingProductId: string | null;
+    supplierVariantId: string | null;
     quantity: number;
     salePrice: number | null;
     stockQuantity: number | null;
@@ -604,6 +609,28 @@ export const updateProductSchema = createProductSchema
     message: "Informe ao menos um campo para atualizar.",
   });
 
+const optionalVariantStockSchema = z
+  .union([z.number(), z.string(), z.null(), z.undefined()])
+  .transform((val, ctx) => {
+    if (
+      val === null ||
+      val === undefined ||
+      (typeof val === "string" && val.trim() === "")
+    ) {
+      return null;
+    }
+    const num = typeof val === "string" ? Number(val.trim()) : val;
+    if (!Number.isInteger(num) || num < 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Estoque da variação deve ser um inteiro >= 0.",
+      });
+      return z.NEVER;
+    }
+    return num;
+  })
+  .optional();
+
 export const listingOwnItemInputSchema = z.object({
   productId: z.string().uuid("Identificador de produto inválido."),
   productVariantId: z
@@ -618,30 +645,27 @@ export const listingOwnItemInputSchema = z.object({
     .max(999, "Quantidade máxima por item é 999.")
     .default(1),
   salePrice: optionalNonNegativeMoney("Preço de venda da variação"),
-  stockQuantity: z
-    .union([z.number(), z.string(), z.null(), z.undefined()])
-    .transform((val, ctx) => {
-      if (
-        val === null ||
-        val === undefined ||
-        (typeof val === "string" && val.trim() === "")
-      ) {
-        return null;
-      }
-      const num = typeof val === "string" ? Number(val.trim()) : val;
-      if (!Number.isInteger(num) || num < 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Estoque da variação deve ser um inteiro >= 0.",
-        });
-        return z.NEVER;
-      }
-      return num;
-    })
-    .optional(),
+  stockQuantity: optionalVariantStockSchema,
 });
 
-export const createListingSchema = z.object({
+export const listingDropshippingItemInputSchema = z.object({
+  productId: z.string().uuid("Identificador de produto de dropshipping inválido."),
+  supplierVariantId: z
+    .string()
+    .uuid("Identificador de variação do fabricante inválido.")
+    .nullable()
+    .optional(),
+  quantity: z.coerce
+    .number()
+    .int("Quantidade deve ser inteira.")
+    .min(1, "Quantidade mínima por item é 1.")
+    .max(999, "Quantidade máxima por item é 999.")
+    .default(1),
+  salePrice: optionalNonNegativeMoney("Preço de venda da variação"),
+  stockQuantity: optionalVariantStockSchema,
+});
+
+const listingFieldsSchema = z.object({
   title: z
     .string({ required_error: "Título do anúncio é obrigatório." })
     .trim()
@@ -663,16 +687,9 @@ export const createListingSchema = z.object({
     .int("Estoque deve ser um número inteiro.")
     .min(0, "Estoque deve ser maior ou igual a zero.")
     .default(0),
-  ownProducts: z
-    .array(listingOwnItemInputSchema)
-    .min(1, "Selecione ao menos 1 produto próprio para criar o anúncio."),
-  dropshippingProductIds: z
-    .array(z.string().uuid())
-    .max(
-      0,
-      "Seleção de produtos de dropshipping será liberada após o módulo Dropshipping."
-    )
-    .default([]),
+  ownProducts: z.array(listingOwnItemInputSchema).default([]),
+  dropshippingProducts: z.array(listingDropshippingItemInputSchema).default([]),
+  dropshippingProductIds: z.array(z.string().uuid()).default([]),
   brand: optionalTrimmedString(120),
   ncm: optionalTrimmedString(20),
   weightKg: optionalPositiveMeasure("Peso (kg)", 3),
@@ -682,7 +699,22 @@ export const createListingSchema = z.object({
   syncSingleProductAttributes: z.boolean().optional(),
 });
 
-export const updateListingSchema = createListingSchema
+export const createListingSchema = listingFieldsSchema.superRefine((val, ctx) => {
+  if (
+    val.ownProducts.length === 0 &&
+    val.dropshippingProducts.length === 0 &&
+    val.dropshippingProductIds.length === 0
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["ownProducts"],
+      message:
+        "Selecione ao menos 1 produto próprio ou de dropshipping para criar o anúncio.",
+    });
+  }
+});
+
+export const updateListingSchema = listingFieldsSchema
   .partial()
   .refine((obj) => Object.keys(obj).length > 0, {
     message: "Informe ao menos um campo para atualizar o anúncio.",
@@ -806,11 +838,24 @@ export function formatVariantLabel(
   return Object.values(attributes).join(" / ");
 }
 
+export interface AttributeInheritableProduct {
+  id: string;
+  costPrice: number;
+  extraCost?: number;
+  brand: string | null;
+  ncm: string | null;
+  weightKg: number | null;
+  heightCm: number | null;
+  widthCm: number | null;
+  lengthCm: number | null;
+}
+
 export function resolveListingAttributes(params: {
   isKit: boolean;
   products: Array<{
-    product: InternalProductRecord;
-    variant: ProductVariantRecord | null;
+    sourceKey?: string;
+    product: AttributeInheritableProduct;
+    variant?: { costPrice: number | null; extraCost: number | null } | null;
     quantity: number;
   }>;
   input: {
@@ -832,20 +877,20 @@ export function resolveListingAttributes(params: {
   lengthCm: number | null;
   totalProductCost: number;
 } {
-  const distinctProductIds = Array.from(
-    new Set(params.products.map((p) => p.product.id))
+  const distinctProductKeys = Array.from(
+    new Set(params.products.map((p) => p.sourceKey ?? p.product.id))
   );
 
   // Anúncio unitário (1 único produto pai sem modo kit e cada item com qtd 1) herda características do Produto pai.
   // Kits (>1 produtos ou múltiplas variações no mesmo pacote como kit de 3 camisetas) usam preenchimento no Anúncio.
   const isSingleProduct =
     !params.isKit &&
-    distinctProductIds.length === 1 &&
+    distinctProductKeys.length === 1 &&
     params.products.every((p) => p.quantity === 1);
 
   const unitCosts = params.products.map((item) => {
     const cost = item.variant?.costPrice ?? item.product.costPrice;
-    const extra = item.variant?.extraCost ?? item.product.extraCost;
+    const extra = item.variant?.extraCost ?? item.product.extraCost ?? 0;
     return (cost + extra) * item.quantity;
   });
 

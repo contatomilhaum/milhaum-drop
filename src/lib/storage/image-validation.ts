@@ -58,7 +58,10 @@ export function assertSafeImageUrl(rawUrl: string): string {
     throw new Error("URL da imagem excede o limite de 2048 caracteres.");
   }
 
-  if (trimmed.startsWith("/uploads/products/")) {
+  if (
+    trimmed.startsWith("/uploads/products/") ||
+    trimmed.startsWith("/uploads/dropshipping/")
+  ) {
     if (trimmed.includes("..") || trimmed.includes("\\")) {
       throw new Error("Caminho de imagem inválido.");
     }

@@ -36,6 +36,11 @@ enum ManagementItemSource {
   DROPSHIPPING
 }
 
+enum SupplierVariantAvailability {
+  IN_STOCK
+  OUT_OF_STOCK
+}
+
 model User {
   id                  String   @id @default(uuid()) @db.Uuid
   name                String   @db.VarChar(150)
@@ -67,6 +72,8 @@ model User {
   productVariants        ProductVariant[]
   catalogListings        CatalogListing[]
   managementAuditLogs    ManagementAuditLog[]
+  savedDropshippingItems UserSavedCatalogItem[]
+  dropshippingAuditLogs  DropshippingAuditLog[]
 
   @@map("users")
 }
@@ -284,19 +291,24 @@ model CatalogListingItem {
   internalProductId     String?              @map("internal_product_id") @db.Uuid
   productVariantId      String?              @map("product_variant_id") @db.Uuid
   dropshippingProductId String?              @map("dropshipping_product_id") @db.Uuid
+  supplierVariantId     String?              @map("supplier_variant_id") @db.Uuid
   quantity              Int                  @default(1)
   salePrice             Decimal?             @map("sale_price") @db.Decimal(12, 2)
   stockQuantity         Int?                 @map("stock_quantity")
   sortOrder             Int                  @default(0) @map("sort_order")
   createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  listing         CatalogListing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  internalProduct InternalProduct? @relation(fields: [internalProductId], references: [id], onDelete: SetNull)
-  productVariant  ProductVariant?  @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
+  listing             CatalogListing            @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  internalProduct     InternalProduct?          @relation(fields: [internalProductId], references: [id], onDelete: SetNull)
+  productVariant      ProductVariant?           @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
+  dropshippingProduct SupplierProduct?          @relation(fields: [dropshippingProductId], references: [id], onDelete: SetNull)
+  supplierVariant     SupplierVariantInventory? @relation(fields: [supplierVariantId], references: [id], onDelete: SetNull)
 
   @@index([listingId, sortOrder])
   @@index([internalProductId])
   @@index([productVariantId])
+  @@index([dropshippingProductId])
+  @@index([supplierVariantId])
   @@map("catalog_listing_items")
 }
 
@@ -314,4 +326,86 @@ model ManagementAuditLog {
 
   @@index([userId, createdAt])
   @@map("management_audit_logs")
+}
+
+model SupplierProduct {
+  id                  String   @id @default(uuid()) @db.Uuid
+  supplierName        String   @map("supplier_name") @db.VarChar(150)
+  supplierSku         String   @unique @map("supplier_sku") @db.VarChar(80)
+  title               String   @db.VarChar(255)
+  description         String?
+  mainImageUrl        String?  @map("main_image_url")
+  imageUrls           String[] @default([]) @map("image_urls")
+  baseCostPrice       Decimal  @map("base_cost_price") @db.Decimal(12, 2)
+  brand               String?  @db.VarChar(120)
+  ncm                 String?  @db.VarChar(20)
+  weightKg            Decimal? @map("weight_kg") @db.Decimal(10, 3)
+  heightCm            Decimal? @map("height_cm") @db.Decimal(10, 2)
+  widthCm             Decimal? @map("width_cm") @db.Decimal(10, 2)
+  lengthCm            Decimal? @map("length_cm") @db.Decimal(10, 2)
+  hasVariants         Boolean  @default(false) @map("has_variants")
+  variationAttributes Json?    @map("variation_attributes") @db.JsonB
+  stockQuantity       Int      @default(0) @map("stock_quantity")
+  trackQuantity       Boolean  @default(true) @map("track_quantity")
+  active              Boolean  @default(true)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  variants     SupplierVariantInventory[]
+  savedByUsers UserSavedCatalogItem[]
+  listingItems CatalogListingItem[]
+
+  @@index([active, createdAt])
+  @@map("supplier_products")
+}
+
+model SupplierVariantInventory {
+  id                 String                      @id @default(uuid()) @db.Uuid
+  supplierProductId  String                      @map("supplier_product_id") @db.Uuid
+  variantName        String                      @map("variant_name") @db.VarChar(150)
+  variantSku         String                      @unique @map("variant_sku") @db.VarChar(80)
+  attributes         Json                        @db.JsonB
+  costPrice          Decimal                     @map("cost_price") @db.Decimal(12, 2)
+  trackQuantity      Boolean                     @default(true) @map("track_quantity")
+  quantity           Int                         @default(0)
+  availabilityStatus SupplierVariantAvailability @default(IN_STOCK) @map("availability_status")
+  imageUrl           String?                     @map("image_url")
+  createdAt          DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  supplierProduct SupplierProduct      @relation(fields: [supplierProductId], references: [id], onDelete: Cascade)
+  listingItems    CatalogListingItem[]
+
+  @@index([supplierProductId])
+  @@map("supplier_variant_inventory")
+}
+
+model UserSavedCatalogItem {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  supplierProductId String   @map("supplier_product_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  supplierProduct SupplierProduct @relation(fields: [supplierProductId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, supplierProductId])
+  @@index([userId, createdAt])
+  @@map("user_saved_catalog_items")
+}
+
+model DropshippingAuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  entityType   String   @map("entity_type") @db.VarChar(32)
+  entityId     String?  @map("entity_id") @db.Uuid
+  eventType    String   @map("event_type") @db.VarChar(64)
+  ipAnonymized String?  @map("ip_anonymized") @db.VarChar(64)
+  metadata     Json?    @db.JsonB
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("dropshipping_audit_logs")
 }

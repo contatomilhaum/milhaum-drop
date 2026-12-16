@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import type { PublicSupplierProductDto } from "@/modules/dropshipping/types";
 import type {
   CatalogListingStatus,
   PaginatedResult,
@@ -13,6 +14,8 @@ import { ListingFormModal } from "./ListingFormModal";
 interface ListingsManagementClientProps {
   initialListings: PaginatedResult<PublicCatalogListingDto>;
   availableProducts: PublicInternalProductDto[];
+  availableDropshippingProducts?: PublicSupplierProductDto[];
+  preselectedDropshippingProductId?: string | null;
 }
 
 const STATUS_BADGE: Record<
@@ -43,6 +46,8 @@ function formatBrl(value: number): string {
 export function ListingsManagementClient({
   initialListings,
   availableProducts,
+  availableDropshippingProducts = [],
+  preselectedDropshippingProductId = null,
 }: ListingsManagementClientProps) {
   const [data, setData] = useState(initialListings);
   const [productsList, setProductsList] =
@@ -57,7 +62,12 @@ export function ListingsManagementClient({
 
   const [editingListing, setEditingListing] =
     useState<PublicCatalogListingDto | null>(null);
-  const [showFormModal, setShowFormModal] = useState(false);
+  const [activePreselectedDropId, setActivePreselectedDropId] = useState<
+    string | null
+  >(preselectedDropshippingProductId);
+  const [showFormModal, setShowFormModal] = useState<boolean>(
+    Boolean(preselectedDropshippingProductId)
+  );
   const [deleteTarget, setDeleteTarget] =
     useState<PublicCatalogListingDto | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -224,7 +234,7 @@ export function ListingsManagementClient({
             Anúncios
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Monte anúncios a partir dos seus produtos próprios (e futuramente do catálogo de Dropshipping) antes de integrar aos marketplaces.
+            Monte anúncios a partir dos seus produtos próprios e do catálogo de Dropshipping antes de integrar aos marketplaces.
           </p>
         </div>
 
@@ -329,12 +339,14 @@ export function ListingsManagementClient({
               Nenhum anúncio cadastrado ainda
             </p>
             <p className="mt-1 text-sm text-slate-500">
-              {productsList.length === 0
+              {productsList.length === 0 &&
+              availableDropshippingProducts.length === 0
                 ? "Comece cadastrando seus produtos na Etapa 1 para depois montar seus anúncios."
-                : "Selecione 1 produto (herança automática) ou múltiplos produtos (kit) para criar seu primeiro anúncio."}
+                : "Selecione 1 produto próprio ou de Dropshipping (herança automática) ou múltiplos produtos (kit) para criar seu primeiro anúncio."}
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {productsList.length === 0 ? (
+              {productsList.length === 0 &&
+              availableDropshippingProducts.length === 0 ? (
                 <Link
                   href="/gerenciamento/produtos"
                   className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
@@ -394,7 +406,11 @@ export function ListingsManagementClient({
                               <p className="text-xs text-slate-500">
                                 {item.isKit
                                   ? `Kit (${item.linkedProducts.length} item(ns))`
-                                  : item.linkedProducts.some((lp) => lp.productVariantId)
+                                  : item.linkedProducts.some(
+                                      (lp) =>
+                                        lp.productVariantId ||
+                                        lp.supplierVariantId
+                                    )
                                   ? `Unitário (${item.linkedProducts.length} variação(ões))`
                                   : "Unitário (herança automática)"}
                                 {item.imageUrls.length > 1
@@ -413,7 +429,18 @@ export function ListingsManagementClient({
                           ) : (
                             <div className="space-y-0.5">
                               {item.linkedProducts.map((lp, idx) => (
-                                <div key={`${lp.id}-${lp.productVariantId ?? idx}`}>
+                                <div
+                                  key={`${lp.sourceType}-${lp.id}-${
+                                    lp.supplierVariantId ??
+                                    lp.productVariantId ??
+                                    idx
+                                  }`}
+                                >
+                                  {lp.sourceType === "DROPSHIPPING" && (
+                                    <span className="mr-1 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-800">
+                                      Drop
+                                    </span>
+                                  )}
                                   <span className="font-mono font-semibold text-emerald-700">
                                     {lp.variantSku ?? lp.internalSku}
                                   </span>
@@ -497,7 +524,10 @@ export function ListingsManagementClient({
                         <p className="mt-0.5 text-xs text-slate-500">
                           {item.isKit
                             ? `Kit (${item.linkedProducts.length} item(ns))`
-                            : item.linkedProducts.some((lp) => lp.productVariantId)
+                            : item.linkedProducts.some(
+                                (lp) =>
+                                  lp.productVariantId || lp.supplierVariantId
+                              )
                             ? `Unitário (${item.linkedProducts.length} variação(ões))`
                             : "Unitário (herança automática)"}
                           {item.imageUrls.length > 1
@@ -588,11 +618,19 @@ export function ListingsManagementClient({
         <ListingFormModal
           listing={editingListing}
           availableProducts={productsList}
+          availableDropshippingProducts={availableDropshippingProducts}
+          preselectedDropshippingProductId={
+            editingListing ? null : activePreselectedDropId
+          }
           onClose={() => {
             setShowFormModal(false);
             setEditingListing(null);
+            setActivePreselectedDropId(null);
           }}
-          onSaved={handleSaved}
+          onSaved={(saved, isEditMode) => {
+            setActivePreselectedDropId(null);
+            handleSaved(saved, isEditMode);
+          }}
         />
       )}
 

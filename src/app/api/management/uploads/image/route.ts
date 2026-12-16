@@ -33,6 +33,8 @@ export async function POST(request: NextRequest) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const mimeType = validateProductImageBuffer(buffer, file.type || null);
+    const rawFolder = formData.get("folder");
+    const folder = rawFolder === "dropshipping" ? "dropshipping" : "products";
 
     const { objectStorage, auditService } = createManagementModule();
     const uploaded = await objectStorage.uploadProductImage({
@@ -40,6 +42,7 @@ export async function POST(request: NextRequest) {
       fileName: file.name,
       mimeType,
       buffer,
+      folder,
     });
 
     const ip =

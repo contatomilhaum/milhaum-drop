@@ -5,15 +5,22 @@ import {
   NoopListingPublicationHook,
 } from "@/modules/management/listing.service";
 import { ProductService } from "@/modules/management/product.service";
+import { InMemoryDropshippingRepository } from "../helpers/in-memory-dropshipping-repository";
 import { InMemoryManagementRepository } from "../helpers/in-memory-management-repository";
 
 function createListingTestContext() {
   const repo = new InMemoryManagementRepository();
+  const dropshippingRepo = new InMemoryDropshippingRepository();
   const audit = new ManagementAuditService(repo);
   const hook = new NoopListingPublicationHook();
   const productService = new ProductService(repo, audit);
-  const listingService = new ListingService(repo, audit, hook);
-  return { repo, productService, listingService, hook };
+  const listingService = new ListingService(
+    repo,
+    audit,
+    hook,
+    dropshippingRepo
+  );
+  return { repo, dropshippingRepo, productService, listingService, hook };
 }
 
 describe("ListingService — galeria 8 imagens (4b), variações 2a e kit com mesmo produto em variações diferentes", () => {
@@ -229,5 +236,135 @@ describe("ListingService — galeria 8 imagens (4b), variações 2a e kit com me
 
     expect(connected.status).toBe("CONNECTED");
     expect(hook.onListingReadyForIntegration).toHaveBeenCalledTimes(1);
+  });
+
+  it("habilita seleção de Dropshipping com herança completa 3a (1 produto) e kit misto (OWN + DROPSHIPPING)", async () => {
+    const { dropshippingRepo, productService, listingService } =
+      createListingTestContext();
+
+    await dropshippingRepo.upsertCatalogProducts([
+      {
+        supplierName: "Fábrica Sul",
+        supplierSku: "DROP-100",
+        title: "Mochila Executiva Impermeável",
+        description: "Mochila com compartimento notebook 15.6 polegadas.",
+        mainImageUrl:
+          "https://blob.vercel-storage.com/dropshipping/catalog/mochila.webp",
+        imageUrls: [
+          "https://blob.vercel-storage.com/dropshipping/catalog/mochila.webp",
+        ],
+        baseCostPrice: 68,
+        brand: "SulTech",
+        ncm: "42029200",
+        weightKg: 0.9,
+        heightCm: 45,
+        widthCm: 32,
+        lengthCm: 16,
+        hasVariants: true,
+        variationAttributes: [{ name: "Cor", values: ["Preta", "Cinza"] }],
+        stockQuantity: 20,
+        trackQuantity: true,
+        active: true,
+        variants: [
+          {
+            variantName: "Preta",
+            variantSku: "DROP-100-PRT",
+            attributes: { Cor: "Preta" },
+            costPrice: 68,
+            trackQuantity: true,
+            quantity: 12,
+            availabilityStatus: "IN_STOCK",
+            imageUrl: null,
+          },
+          {
+            variantName: "Cinza",
+            variantSku: "DROP-100-CNZ",
+            attributes: { Cor: "Cinza" },
+            costPrice: 72,
+            trackQuantity: true,
+            quantity: 8,
+            availabilityStatus: "IN_STOCK",
+            imageUrl: null,
+          },
+        ],
+      },
+    ]);
+
+    const dropProd = Array.from(dropshippingRepo.products.values())[0];
+
+    // Anúncio unitário somente de Dropshipping herda marca, NCM, peso, dimensões e descrição (3a), mantendo galeria própria
+    const singleDropListing = await listingService.createListing(
+      "user-1",
+      {
+        title: "Mochila Executiva Impermeável",
+        imageUrls: [
+          "https://blob.vercel-storage.com/products/u1/capa-custom.webp",
+        ],
+        isKit: false,
+        dropshippingProducts: [
+          {
+            productId: dropProd.id,
+            supplierVariantId: dropProd.variants[0].id,
+            quantity: 1,
+            salePrice: 149.9,
+            stockQuantity: 10,
+          },
+          {
+            productId: dropProd.id,
+            supplierVariantId: dropProd.variants[1].id,
+            quantity: 1,
+            salePrice: 159.9,
+            stockQuantity: 6,
+          },
+        ],
+      },
+      null
+    );
+
+    expect(singleDropListing.isSingleProduct).toBe(true);
+    expect(singleDropListing.dropshippingProductIds).toEqual([dropProd.id]);
+    expect(singleDropListing.ownProductIds).toEqual([]);
+    expect(singleDropListing.brand).toBe("SulTech");
+    expect(singleDropListing.ncm).toBe("42029200");
+    expect(singleDropListing.heightCm).toBe(45);
+    expect(singleDropListing.description).toContain("notebook 15.6");
+    expect(singleDropListing.salePrice).toBe(149.9);
+    expect(singleDropListing.stockQuantity).toBe(16);
+    expect(singleDropListing.linkedProducts).toHaveLength(2);
+    expect(singleDropListing.linkedProducts[0].sourceType).toBe("DROPSHIPPING");
+
+    // Kit misto: produto próprio + produto de dropshipping
+    const ownProd = await productService.createProduct(
+      "user-1",
+      { internalSku: "CABO-01", title: "Cabo USB-C", costPrice: 12, extraCost: 1 },
+      null
+    );
+
+    const mixedKit = await listingService.createListing(
+      "user-1",
+      {
+        title: "Kit Mochila + Cabo USB-C",
+        isKit: true,
+        salePrice: 189.9,
+        stockQuantity: 5,
+        ownProducts: [{ productId: ownProd.id, quantity: 1 }],
+        dropshippingProducts: [
+          {
+            productId: dropProd.id,
+            supplierVariantId: dropProd.variants[0].id,
+            quantity: 1,
+          },
+        ],
+        brand: "Kit Milhaum",
+      },
+      null
+    );
+
+    expect(mixedKit.isKit).toBe(true);
+    expect(mixedKit.isSingleProduct).toBe(false);
+    // (12 + 1) + 68 = 81
+    expect(mixedKit.totalProductCost).toBe(81);
+    expect(mixedKit.ownProductIds).toEqual([ownProd.id]);
+    expect(mixedKit.dropshippingProductIds).toEqual([dropProd.id]);
   });
 });

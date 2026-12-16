@@ -175,6 +175,7 @@ function mapListing(row: {
     internalProductId: string | null;
     productVariantId: string | null;
     dropshippingProductId: string | null;
+    supplierVariantId: string | null;
     quantity: number;
     salePrice: Prisma.Decimal | null;
     stockQuantity: number | null;
@@ -188,6 +189,7 @@ function mapListing(row: {
     internalProductId: it.internalProductId,
     productVariantId: it.productVariantId,
     dropshippingProductId: it.dropshippingProductId,
+    supplierVariantId: it.supplierVariantId,
     quantity: it.quantity,
     salePrice: toDecimalNumber(it.salePrice),
     stockQuantity: it.stockQuantity,
@@ -804,6 +806,22 @@ export class PrismaManagementRepository implements ManagementRepository {
                           ],
                         },
                       },
+                      {
+                        dropshippingProduct: {
+                          OR: [
+                            { supplierSku: { contains: q, mode: "insensitive" } },
+                            { title: { contains: q, mode: "insensitive" } },
+                          ],
+                        },
+                      },
+                      {
+                        supplierVariant: {
+                          OR: [
+                            { variantSku: { contains: q, mode: "insensitive" } },
+                            { variantName: { contains: q, mode: "insensitive" } },
+                          ],
+                        },
+                      },
                     ],
                   },
                 },
@@ -872,6 +890,7 @@ export class PrismaManagementRepository implements ManagementRepository {
             internalProductId: item.internalProductId,
             productVariantId: item.productVariantId,
             dropshippingProductId: item.dropshippingProductId,
+            supplierVariantId: item.supplierVariantId ?? null,
             quantity: item.quantity,
             salePrice: item.salePrice,
             stockQuantity: item.stockQuantity,
@@ -926,6 +945,7 @@ export class PrismaManagementRepository implements ManagementRepository {
                     internalProductId: item.internalProductId,
                     productVariantId: item.productVariantId,
                     dropshippingProductId: item.dropshippingProductId,
+                    supplierVariantId: item.supplierVariantId ?? null,
                     quantity: item.quantity,
                     salePrice: item.salePrice,
                     stockQuantity: item.stockQuantity,

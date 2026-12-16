@@ -1,21 +1,27 @@
 import { AppShell } from "@/components/auth/AppShell";
-import { ModulePlaceholder } from "@/components/layout/ModulePlaceholder";
+import { DropshippingHubClient } from "@/components/dropshipping/DropshippingHubClient";
 import { requireShellSession } from "@/lib/auth/load-shell-context";
+import { createDropshippingModule } from "@/modules/dropshipping";
+
+export const dynamic = "force-dynamic";
 
 export default async function DropshippingPage() {
   const { publicUser, reauthRequiredCount } = await requireShellSession();
+  const { catalogService } = createDropshippingModule();
+
+  const [initialCatalog, initialMyListings] = await Promise.all([
+    catalogService.listCatalog(publicUser.id, { page: 1, pageSize: 10 }),
+    catalogService.listMyListings(publicUser.id, { page: 1, pageSize: 10 }),
+  ]);
 
   return (
     <AppShell user={publicUser} reauthRequiredCount={reauthRequiredCount}>
-      <ModulePlaceholder
-        sectionLabel="Dropshipping"
-        title="Catálogo de Fabricantes e Meus Anúncios"
-        description="Explore produtos de fabricantes parceiros com estoque por variação/SKU e emita pedidos sem estoque próprio."
-        highlights={[
-          "Catálogo virtual com expansão de variações, SKU e disponibilidade em tempo real",
-          "Lista pessoal Meus Anúncios com busca, paginação e publicação nos marketplaces",
-          "Emissão de pedido direto ao fabricante protegida pela trava cadastral CompletarPerfil",
-        ]}
+      <DropshippingHubClient
+        initialTab={
+          initialMyListings.totalAllSaved > 0 ? "MY_LISTINGS" : "CATALOG"
+        }
+        initialCatalog={initialCatalog}
+        initialMyListings={initialMyListings}
       />
     </AppShell>
   );

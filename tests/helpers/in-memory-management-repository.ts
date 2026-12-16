@@ -488,6 +488,7 @@ export class InMemoryManagementRepository implements ManagementRepository {
       id: randomUUID(),
       listingId: id,
       ...item,
+      supplierVariantId: item.supplierVariantId ?? null,
     }));
     const record: CatalogListingRecord = {
       id,
@@ -534,6 +535,7 @@ export class InMemoryManagementRepository implements ManagementRepository {
           id: randomUUID(),
           listingId: id,
           ...item,
+          supplierVariantId: item.supplierVariantId ?? null,
         }))
       : existing.items;
 
