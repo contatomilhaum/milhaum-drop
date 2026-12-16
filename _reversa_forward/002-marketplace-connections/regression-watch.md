@@ -28,7 +28,18 @@
 
 ## 3. Histórico de re-extrações
 
-> Vazio — será preenchido quando `/reversa` for executado sobre o código implementado.
+### Re-extração 2026-12-16 15:54
+
+| ID | Veredito | Observação |
+|----|----------|------------|
+| W001 | 🟢 verde | Confirmado em `_reversa_sdd/conexao-de-marketplaces/requirements.md` e `domain.md#RN-MKT-01` (403 `SUBSCRIPTION_REQUIRED` para `DEMO`). |
+| W002 | 🟢 verde | Confirmado em `conexao-de-marketplaces/design.md` (TTL 10 min, consumo único SHA-256 e validação de `userId`). |
+| W003 | 🟢 verde | Confirmado em `conexao-de-marketplaces/requirements.md` e `domain.md#RN-MKT-02` (`409 STORE_ALREADY_CONNECTED` / `RN-06`). |
+| W004 | 🟢 verde | Confirmado em `conexao-de-marketplaces/requirements.md` (AES-256-GCM `v1:...`, DTOs públicos e auditoria não expõem tokens). |
+| W005 | 🟢 verde | Confirmado em `conexao-de-marketplaces/requirements.md` (múltiplas lojas por canal e `customLabel`). |
+| W006 | 🟢 verde | Confirmado em `conexao-de-marketplaces/design.md` (`inFlightRefreshes`, transição `REAUTH_REQUIRED` e alerta global no `AppShell`). |
+| W007 | 🟢 verde | Confirmado em `_reversa_sdd/state-machines.md#1` (`confirm: true`, limpeza de tokens e `status = DISCONNECTED` sem delete físico). |
+| W008 | 🟢 verde | Confirmado em `conexao-de-marketplaces/requirements.md` (`ENABLE_*`, `lastSyncAt = null`, `NoopMarketplaceSyncHook`). |
 
 ## 4. Arquivadas
 

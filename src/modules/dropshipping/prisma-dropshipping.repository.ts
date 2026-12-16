@@ -63,7 +63,6 @@ function mapVariant(row: {
   trackQuantity: boolean;
   quantity: number;
   availabilityStatus: SupplierVariantAvailability;
-  imageUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 }): SupplierVariantInventoryRecord {
@@ -77,7 +76,6 @@ function mapVariant(row: {
     trackQuantity: row.trackQuantity,
     quantity: row.quantity,
     availabilityStatus: row.availabilityStatus,
-    imageUrl: row.imageUrl,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -115,7 +113,6 @@ function mapProduct(row: {
     trackQuantity: boolean;
     quantity: number;
     availabilityStatus: SupplierVariantAvailability;
-    imageUrl: string | null;
     createdAt: Date;
     updatedAt: Date;
   }>;
@@ -245,7 +242,6 @@ export class PrismaDropshippingRepository implements DropshippingRepository {
               trackQuantity: variant.trackQuantity,
               quantity: variant.quantity,
               availabilityStatus: variant.availabilityStatus,
-              imageUrl: variant.imageUrl,
             },
             update: {
               supplierProductId: upserted.id,
@@ -255,7 +251,6 @@ export class PrismaDropshippingRepository implements DropshippingRepository {
               trackQuantity: variant.trackQuantity,
               quantity: variant.quantity,
               availabilityStatus: variant.availabilityStatus,
-              imageUrl: variant.imageUrl,
             },
           });
         }
@@ -367,6 +362,27 @@ export class PrismaDropshippingRepository implements DropshippingRepository {
       },
     });
     return row ? mapProduct(row) : null;
+  }
+
+  async findActiveCatalogProductDetailForUser(params: {
+    userId: string;
+    supplierProductId: string;
+  }): Promise<{ product: SupplierProductRecord; savedAt: Date | null } | null> {
+    const row = await this.prisma.supplierProduct.findFirst({
+      where: { id: params.supplierProductId, active: true },
+      include: {
+        variants: { orderBy: { variantName: "asc" } },
+        savedByUsers: {
+          where: { userId: params.userId },
+          select: { createdAt: true },
+        },
+      },
+    });
+    if (!row) return null;
+    return {
+      product: mapProduct(row),
+      savedAt: row.savedByUsers[0]?.createdAt ?? null,
+    };
   }
 
   async findCatalogProductsByIds(

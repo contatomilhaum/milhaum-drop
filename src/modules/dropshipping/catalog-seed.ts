@@ -8,7 +8,7 @@ import {
 
 /**
  * Catálogo inicial curado para demonstrar o módulo Dropshipping em base própria.
- * Pode ser substituído/estendido por cargas reais vindas da migração do WIX ou novos fabricantes.
+ * Todas as fotos (inclusive de variações) ficam consolidadas na galeria do produto (2b).
  */
 export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
   {
@@ -17,8 +17,12 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
     title: "Garrafa Térmica Inox Parede Dupla 500ml",
     description:
       "Garrafa térmica em aço inox 304 com tampa hermética e isolamento a vácuo por até 12h quente / 24h frio.",
-    mainImageUrl: null,
-    imageUrls: [],
+    mainImageUrl: "/uploads/dropshipping/samples/tsl-gar-1.png",
+    imageUrls: [
+      "/uploads/dropshipping/samples/tsl-gar-1.png",
+      "/uploads/dropshipping/samples/tsl-gar-2.png",
+      "/uploads/dropshipping/samples/tsl-gar-3.png",
+    ],
     baseCostPrice: 32.9,
     brand: "TermoSul",
     ncm: "96170010",
@@ -42,7 +46,6 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
         trackQuantity: true,
         quantity: 28,
         availabilityStatus: "IN_STOCK",
-        imageUrl: null,
       },
       {
         variantName: "Branco Neve",
@@ -52,7 +55,6 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
         trackQuantity: true,
         quantity: 14,
         availabilityStatus: "IN_STOCK",
-        imageUrl: null,
       },
       {
         variantName: "Azul Marinho",
@@ -62,7 +64,6 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
         trackQuantity: true,
         quantity: 0,
         availabilityStatus: "OUT_OF_STOCK",
-        imageUrl: null,
       },
     ],
   },
@@ -72,8 +73,11 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
     title: "Fone Bluetooth Esportivo TWS IPX5",
     description:
       "Fone sem fio com estojo carregador USB-C, autonomia de até 24h combinadas e resistência a suor.",
-    mainImageUrl: null,
-    imageUrls: [],
+    mainImageUrl: "/uploads/dropshipping/samples/nrt-fone-1.png",
+    imageUrls: [
+      "/uploads/dropshipping/samples/nrt-fone-1.png",
+      "/uploads/dropshipping/samples/nrt-fone-2.png",
+    ],
     baseCostPrice: 44.5,
     brand: "NorteAudio",
     ncm: "85183000",
@@ -95,7 +99,6 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
         trackQuantity: true,
         quantity: 20,
         availabilityStatus: "IN_STOCK",
-        imageUrl: null,
       },
       {
         variantName: "Grafite",
@@ -105,7 +108,6 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
         trackQuantity: true,
         quantity: 15,
         availabilityStatus: "IN_STOCK",
-        imageUrl: null,
       },
     ],
   },
@@ -115,8 +117,11 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
     title: "Kit Organizador de Cozinha Hermético 3 Potes",
     description:
       "Conjunto com 3 potes acrílicos empilháveis livres de BPA com vedação em silicone.",
-    mainImageUrl: null,
-    imageUrls: [],
+    mainImageUrl: "/uploads/dropshipping/samples/csf-org-1.png",
+    imageUrls: [
+      "/uploads/dropshipping/samples/csf-org-1.png",
+      "/uploads/dropshipping/samples/csf-org-2.png",
+    ],
     baseCostPrice: 28.0,
     brand: "CasaFlex",
     ncm: "39241000",
@@ -137,8 +142,11 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
     title: "Luminária LED de Mesa Articulada USB",
     description:
       "Luminária com 3 temperaturas de cor, controle touch e braço flexível para home office e estudos.",
-    mainImageUrl: null,
-    imageUrls: [],
+    mainImageUrl: "/uploads/dropshipping/samples/lmt-led-1.png",
+    imageUrls: [
+      "/uploads/dropshipping/samples/lmt-led-1.png",
+      "/uploads/dropshipping/samples/lmt-led-2.png",
+    ],
     baseCostPrice: 24.9,
     brand: "LuminiTech",
     ncm: "94052100",
@@ -160,7 +168,6 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
         trackQuantity: false,
         quantity: 1,
         availabilityStatus: "IN_STOCK",
-        imageUrl: null,
       },
       {
         variantName: "Preto",
@@ -170,7 +177,6 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
         trackQuantity: false,
         quantity: 0,
         availabilityStatus: "OUT_OF_STOCK",
-        imageUrl: null,
       },
     ],
   },
@@ -180,8 +186,11 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
     title: "Mochila Executiva Impermeável Notebook 15.6\"",
     description:
       "Mochila reforçada com saída USB externa, bolso antifurto traseiro e alças acolchoadas.",
-    mainImageUrl: null,
-    imageUrls: [],
+    mainImageUrl: "/uploads/dropshipping/samples/fsc-moc-1.png",
+    imageUrls: [
+      "/uploads/dropshipping/samples/fsc-moc-1.png",
+      "/uploads/dropshipping/samples/fsc-moc-2.png",
+    ],
     baseCostPrice: 69.0,
     brand: "SulTech",
     ncm: "42029200",
@@ -203,7 +212,6 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
         trackQuantity: true,
         quantity: 15,
         availabilityStatus: "IN_STOCK",
-        imageUrl: null,
       },
       {
         variantName: "Cinza Mescla",
@@ -213,7 +221,6 @@ export const INITIAL_DROPSHIPPING_CATALOG: UpsertSupplierProductInput[] = [
         trackQuantity: true,
         quantity: 7,
         availabilityStatus: "IN_STOCK",
-        imageUrl: null,
       },
     ],
   },

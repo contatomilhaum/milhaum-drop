@@ -42,7 +42,6 @@ function makeSampleCatalogItem(
               trackQuantity: true,
               quantity: 12,
               availabilityStatus: "IN_STOCK",
-              imageUrl: null,
             },
             {
               variantName: "Branco",
@@ -52,7 +51,6 @@ function makeSampleCatalogItem(
               trackQuantity: true,
               quantity: 0,
               availabilityStatus: "OUT_OF_STOCK",
-              imageUrl: null,
             },
           ]
         : [],
@@ -131,5 +129,59 @@ describe("DropshippingCatalogService — Catálogo, Meus Anúncios, paginação 
     expect(adjusted.page).toBe(1);
     expect(adjusted.total).toBe(10);
     expect(adjusted.items).toHaveLength(10);
+  });
+
+  it("retorna detalhes completos do produto ativo com galeria única consolidada e rejeita IDs inválidos ou inativos", async () => {
+    const repo = new InMemoryDropshippingRepository();
+    await repo.upsertCatalogProducts([
+      makeSampleCatalogItem(1, {
+        mainImageUrl: "/uploads/dropshipping/samples/tsl-gar-1.png",
+        imageUrls: [
+          "/uploads/dropshipping/samples/tsl-gar-1.png",
+          "/uploads/dropshipping/samples/tsl-gar-2.png",
+          "/uploads/dropshipping/samples/tsl-gar-3.png",
+        ],
+      }),
+      makeSampleCatalogItem(2, { active: false }),
+    ]);
+
+    const service = new DropshippingCatalogService(
+      repo,
+      new DropshippingAuditService(repo),
+      { autoSeed: false }
+    );
+
+    const activeProd = Array.from(repo.products.values()).find(
+      (p) => p.supplierSku === "FAB-001"
+    )!;
+    const inactiveProd = Array.from(repo.products.values()).find(
+      (p) => p.supplierSku === "FAB-002"
+    )!;
+
+    await service.addToMyListings("user-1", { supplierProductId: activeProd.id }, null);
+
+    const detail = await service.getProductDetail("user-1", activeProd.id);
+    expect(detail.title).toBe(activeProd.title);
+    expect(detail.description).toContain("Descrição completa");
+    expect(detail.imageUrls).toEqual([
+      "/uploads/dropshipping/samples/tsl-gar-1.png",
+      "/uploads/dropshipping/samples/tsl-gar-2.png",
+      "/uploads/dropshipping/samples/tsl-gar-3.png",
+    ]);
+    expect(detail.isSavedInMyListings).toBe(true);
+    expect(detail.variants).toHaveLength(2);
+    expect("imageUrl" in detail.variants[0]).toBe(false);
+
+    // Outro usuário vê o produto, mas com isSavedInMyListings = false
+    const otherDetail = await service.getProductDetail("user-2", activeProd.id);
+    expect(otherDetail.isSavedInMyListings).toBe(false);
+
+    await expect(
+      service.getProductDetail("user-1", inactiveProd.id)
+    ).rejects.toThrow(/não encontrado/i);
+
+    await expect(
+      service.getProductDetail("user-1", "id-invalido")
+    ).rejects.toThrow(/inválido/i);
   });
 });

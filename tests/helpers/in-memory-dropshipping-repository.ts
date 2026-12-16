@@ -47,7 +47,6 @@ export class InMemoryDropshippingRepository implements DropshippingRepository {
           trackQuantity: v.trackQuantity,
           quantity: v.quantity,
           availabilityStatus: v.availabilityStatus,
-          imageUrl: v.imageUrl,
           createdAt: existingVar?.createdAt ?? now,
           updatedAt: now,
         };
@@ -175,6 +174,20 @@ export class InMemoryDropshippingRepository implements DropshippingRepository {
     const found = this.products.get(supplierProductId);
     if (!found || !found.active) return null;
     return found;
+  }
+
+  async findActiveCatalogProductDetailForUser(params: {
+    userId: string;
+    supplierProductId: string;
+  }): Promise<{ product: SupplierProductRecord; savedAt: Date | null } | null> {
+    const product = await this.findActiveCatalogProductById(
+      params.supplierProductId
+    );
+    if (!product) return null;
+    const saved = this.savedItems.get(
+      `${params.userId}:${params.supplierProductId}`
+    );
+    return { product, savedAt: saved?.createdAt ?? null };
   }
 
   async findCatalogProductsByIds(

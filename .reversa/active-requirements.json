@@ -1,9 +1,9 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/004-dropshipping-catalog",
-  "feature-id": "004",
-  "short-name": "dropshipping-catalog",
-  "started-at": "2026-12-16T08:56:00-03:00",
+  "feature-dir": "_reversa_forward/005-dropshipping-product-detail",
+  "feature-id": "005",
+  "short-name": "dropshipping-product-detail",
+  "started-at": "2026-12-16T13:52:00-03:00",
   "current-stage": "requirements",
   "stages-completed": [],
   "paused-features": []

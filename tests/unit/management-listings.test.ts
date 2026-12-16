@@ -274,7 +274,6 @@ describe("ListingService — galeria 8 imagens (4b), variações 2a e kit com me
             trackQuantity: true,
             quantity: 12,
             availabilityStatus: "IN_STOCK",
-            imageUrl: null,
           },
           {
             variantName: "Cinza",
@@ -284,7 +283,6 @@ describe("ListingService — galeria 8 imagens (4b), variações 2a e kit com me
             trackQuantity: true,
             quantity: 8,
             availabilityStatus: "IN_STOCK",
-            imageUrl: null,
           },
         ],
       },

@@ -66,6 +66,12 @@ describe("Integração Dropshipping <-> Gerenciamento Anúncios e remoção segu
       "192.168.0.10"
     );
 
+    const detailSaved = await dropService.getProductDetail("user-1", product.id);
+    expect(detailSaved.isSavedInMyListings).toBe(true);
+    expect(detailSaved.imageUrls).toEqual([
+      "https://blob.vercel-storage.com/dropshipping/catalog/fone.webp",
+    ]);
+
     const createdListing = await listingService.createListing(
       "user-1",
       {
@@ -81,8 +87,14 @@ describe("Integração Dropshipping <-> Gerenciamento Anúncios e remoção segu
     expect(createdListing.totalProductCost).toBe(39.5);
     expect(createdListing.status).toBe("NOT_CONNECTED");
 
-    // Remove de Meus Anúncios
+    // Remove de Meus Favoritos
     await dropService.removeFromMyListings("user-1", product.id, null);
+
+    const detailAfterRemove = await dropService.getProductDetail(
+      "user-1",
+      product.id
+    );
+    expect(detailAfterRemove.isSavedInMyListings).toBe(false);
 
     // O anúncio em Gerenciamento > Anúncios permanece intacto (RN-06)
     const listings = await listingService.listListings("user-1", {

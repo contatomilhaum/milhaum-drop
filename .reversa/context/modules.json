@@ -1,0 +1,238 @@
+{
+  "generated_at": "2026-12-16T18:50:00Z",
+  "modules": [
+    {
+      "name": "auth",
+      "path": "src/modules/auth",
+      "purpose": "Gerencia autenticação local (e-mail/senha com scrypt), login Google OAuth 2.0 PKCE, sessões HTTP-only com refresh deslizante, recuperação de senha com cota anti-abuso, completude de perfil cadastral (CPF, telefone, endereço) e auditoria.",
+      "primary_files": [
+        "src/modules/auth/index.ts",
+        "src/modules/auth/types.ts",
+        "src/modules/auth/auth.service.ts",
+        "src/modules/auth/session.service.ts",
+        "src/modules/auth/profile.service.ts",
+        "src/modules/auth/google-oauth.service.ts",
+        "src/modules/auth/password-reset.service.ts",
+        "src/modules/auth/rate-limit.service.ts",
+        "src/modules/auth/validators.ts",
+        "src/modules/auth/prisma-auth.repository.ts",
+        "src/lib/auth/require-session.ts",
+        "src/lib/crypto/passwords.ts"
+      ],
+      "functions": [
+        "createAuthModule",
+        "AuthService.register",
+        "AuthService.login",
+        "SessionService.createSession",
+        "SessionService.validateAndRefreshSession",
+        "ProfileService.getCompleteness",
+        "ProfileService.getProfile",
+        "ProfileService.updateProfile",
+        "GoogleOAuthService.startLogin",
+        "GoogleOAuthService.handleCallback",
+        "PasswordResetService.requestReset",
+        "PasswordResetService.confirmReset",
+        "RateLimitService.assertLoginAllowed",
+        "RateLimitService.recordLoginFailure",
+        "RateLimitService.consumePasswordResetQuota",
+        "hashPassword",
+        "verifyPassword",
+        "requirePageSession",
+        "requireApiSession"
+      ],
+      "entities": [
+        "User",
+        "Session",
+        "PasswordResetToken",
+        "RateLimitBucket",
+        "PasswordResetQuota",
+        "AuthAuditLog"
+      ],
+      "business_rules": [
+        "Novos usuários nascem sempre com accessTier = DEMO.",
+        "Contas criadas apenas via Google (passwordHash === null) não autenticam com senha local nem geram token de redefinição de senha; recebem aviso orientando login Google.",
+        "Bloqueio de força bruta após 5 falhas de login em janela de 15 minutos por e-mail normalizado e por IP anonimizado.",
+        "Solicitação de recuperação de senha respeita cooldown de 60 segundos e limite de 3 envios em 60 minutos.",
+        "Sessão tem TTL de 30 dias e sliding refresh quando lastSeenAt supera 1 hora.",
+        "CPF válido (dígitos verificadores) deve ser único entre usuários e marca profileCompleted = true ao salvar perfil completo."
+      ],
+      "dependencies": [
+        "@prisma/client",
+        "zod",
+        "node:crypto",
+        "src/lib/email/resend.ts",
+        "src/lib/http/error-response.ts"
+      ],
+      "algorithms": [
+        "scrypt (64 bytes, salt 16 bytes) com comparação em tempo constante via timingSafeEqual",
+        "PKCE S256 (SHA-256 base64url) para Google OAuth",
+        "SHA-256 para armazenamento seguro de tokens de sessão e reset"
+      ],
+      "complexity": "high"
+    },
+    {
+      "name": "marketplaces",
+      "path": "src/modules/marketplaces",
+      "purpose": "Orquestra conexão multi-loja OAuth com Mercado Livre, Shopee e TikTok Shop, armazenamento cifrado de tokens em repouso, renovação automática deduplicada, gestão de apelidos, desconexão e resiliência HTTP.",
+      "primary_files": [
+        "src/modules/marketplaces/index.ts",
+        "src/modules/marketplaces/types.ts",
+        "src/modules/marketplaces/oauth.service.ts",
+        "src/modules/marketplaces/connection.service.ts",
+        "src/modules/marketplaces/token-manager.service.ts",
+        "src/modules/marketplaces/http-resilience.ts",
+        "src/modules/marketplaces/prisma-marketplace.repository.ts",
+        "src/modules/marketplaces/adapters/registry.ts",
+        "src/modules/marketplaces/adapters/mercado-livre.adapter.ts",
+        "src/modules/marketplaces/adapters/shopee.adapter.ts",
+        "src/modules/marketplaces/adapters/tiktok-shop.adapter.ts",
+        "src/lib/crypto/tokens.ts"
+      ],
+      "functions": [
+        "createMarketplacesModule",
+        "MarketplaceOAuthService.startConnect",
+        "MarketplaceOAuthService.handleCallback",
+        "MarketplaceConnectionService.getOverview",
+        "MarketplaceConnectionService.updateLabel",
+        "MarketplaceConnectionService.disconnect",
+        "MarketplaceTokenManager.getValidAccessToken",
+        "MarketplaceTokenManager.refreshForUser",
+        "fetchWithMarketplaceResilience",
+        "encryptMarketplaceToken",
+        "decryptMarketplaceToken"
+      ],
+      "entities": [
+        "MarketplaceConnection",
+        "MarketplaceOAuthState",
+        "MarketplaceAuditLog"
+      ],
+      "business_rules": [
+        "Apenas usuários com accessTier === ACTIVE podem iniciar conexão ou reconexão (HTTP 403 SUBSCRIPTION_REQUIRED para DEMO).",
+        "RN-06: mesma loja externa (marketplace + externalSellerId) não pode ficar conectada simultaneamente em duas contas milhaum distintas (HTTP 409 CONFLICT_BLOCKED).",
+        "OAuth state opaco expira em 10 minutos, é de uso único e exige vínculo ao mesmo userId do callback.",
+        "Tokens são cifrados em repouso com AES-256-GCM (v1:<iv>:<tag>:<cipher>).",
+        "Tokens a menos de 5 minutos da expiração disparam refresh deduplicado em memória com controle otimista por updatedAt.",
+        "Erro de revogação do token no canal transiciona a conexão para REAUTH_REQUIRED."
+      ],
+      "dependencies": [
+        "@prisma/client",
+        "zod",
+        "node:crypto",
+        "src/modules/auth/types.ts",
+        "src/lib/crypto/tokens.ts"
+      ],
+      "algorithms": [
+        "AES-256-GCM com IV aleatório de 12 bytes e AuthTag verificada",
+        "Assinatura HMAC-SHA256 específica para chamadas Shopee e TikTok Shop",
+        "Retry exponencial [250ms, 750ms] com tratamento de Retry-After até 5s em HTTP 429 e timeout 10s"
+      ],
+      "complexity": "high"
+    },
+    {
+      "name": "management",
+      "path": "src/modules/management",
+      "purpose": "Gerencia catálogo de produtos próprios (com variações multi-eixo), importação/atualização via planilhas XLSX/CSV, upload seguro de imagens e construtor de anúncios multicanal simples ou em kit combinando produtos próprios e itens de dropshipping.",
+      "primary_files": [
+        "src/modules/management/index.ts",
+        "src/modules/management/types.ts",
+        "src/modules/management/product.service.ts",
+        "src/modules/management/product-import.service.ts",
+        "src/modules/management/listing.service.ts",
+        "src/modules/management/audit.service.ts",
+        "src/modules/management/prisma-management.repository.ts",
+        "src/lib/storage/object-storage.ts",
+        "src/lib/storage/image-validation.ts"
+      ],
+      "functions": [
+        "createManagementModule",
+        "ProductService.listProducts",
+        "ProductService.createProduct",
+        "ProductService.updateProduct",
+        "ProductService.deleteProduct",
+        "ProductImportService.generateTemplate",
+        "ProductImportService.previewImport",
+        "ProductImportService.confirmImport",
+        "ListingService.listListings",
+        "ListingService.createListing",
+        "ListingService.updateListing",
+        "ListingService.deleteListing",
+        "ListingService.setConnectionStatus"
+      ],
+      "entities": [
+        "InternalProduct",
+        "ProductVariant",
+        "CatalogListing",
+        "CatalogListingItem",
+        "ManagementAuditLog"
+      ],
+      "business_rules": [
+        "SKUs internos e de variações devem ser únicos por usuário ativo (case-insensitive) e nenhuma variação pode repetir o SKU do produto pai.",
+        "Exclusão de produto vinculado a anúncios exige confirmUnlink = true (caso contrário HTTP 409 PRODUCT_LINKED_TO_LISTINGS) e executa soft-delete desvinculando itens.",
+        "Anúncios suportam composição 1..N (simples ou kit), misturando sourceType OWN e DROPSHIPPING, somando custos proporcionais automaticamente no kit.",
+        "Anúncios suportam no máximo 8 imagens e iniciam com status mock NOT_CONNECTED até ação explícita de conexão (CONNECTED).",
+        "Importação de planilhas tem limite de 5 MB, valida colunas obrigatórias, sanitiza payloads contra Formula Injection (=, +, -, @) e aceita decimais no padrão PT-BR.",
+        "Uploads de imagem validam assinatura binária (magic bytes JPG/PNG/WebP até 5 MB) e proteção anti-SSRF em URLs."
+      ],
+      "dependencies": [
+        "@prisma/client",
+        "zod",
+        "exceljs",
+        "src/lib/storage/object-storage.ts",
+        "src/lib/storage/image-validation.ts"
+      ],
+      "algorithms": [
+        "Produto cartesiano de eixos de variação para gerar sufixos normalizados de SKU (buildVariantsFromAxes)",
+        "Parser CSV manual respeitando aspas/delimitadores + leitor XLSX via ExcelJS",
+        "Validação de magic bytes de imagem e bloqueio de IPs privados/loopback anti-SSRF"
+      ],
+      "complexity": "high"
+    },
+    {
+      "name": "dropshipping",
+      "path": "src/modules/dropshipping",
+      "purpose": "Expõe catálogo global de fabricantes com imagens hospedadas em pasta dedicada de storage, página individual de detalhes com carrossel unificado e download original, curadoria pessoal ('Meus Favoritos') e bridge para criação de anúncios no módulo management.",
+      "primary_files": [
+        "src/modules/dropshipping/index.ts",
+        "src/modules/dropshipping/types.ts",
+        "src/modules/dropshipping/catalog.service.ts",
+        "src/modules/dropshipping/catalog-seed.ts",
+        "src/modules/dropshipping/audit.service.ts",
+        "src/modules/dropshipping/prisma-dropshipping.repository.ts",
+        "src/app/dropshipping/page.tsx",
+        "src/app/dropshipping/[id]/page.tsx"
+      ],
+      "functions": [
+        "createDropshippingModule",
+        "DropshippingCatalogService.listCatalog",
+        "DropshippingCatalogService.listMyListings",
+        "DropshippingCatalogService.addToMyListings",
+        "DropshippingCatalogService.removeFromMyListings",
+        "DropshippingCatalogService.listAvailableForListingBuilder",
+        "DropshippingCatalogService.getProductDetail"
+      ],
+      "entities": [
+        "SupplierProduct",
+        "SupplierVariantInventory",
+        "UserSavedCatalogItem",
+        "DropshippingAuditLog"
+      ],
+      "business_rules": [
+        "Produtos de dropshipping permitem apenas favoritar ('Meus Favoritos', UserSavedCatalogItem) ou 'Adicionar aos anúncios' (feature 003); geração direta de pedido foi explicitamente excluída e postergada para Registro Interno.",
+        "Aba 'Meus Favoritos' pagina sempre em 10 itens por página e aplica clamping automático caso a remoção esvazie a última página.",
+        "A página /dropshipping/[id] exibe apenas produtos com active = true e consolida todas as imagens (inclusive de variações) em mainImageUrl / imageUrls.",
+        "Contratos de fronteira SupplierOrder* em types.ts preparam integração futura com Vendas > Meus Pedidos sem acoplamento direto."
+      ],
+      "dependencies": [
+        "@prisma/client",
+        "zod",
+        "src/lib/storage/object-storage.ts",
+        "src/components/dropshipping/ProductImageCarousel.tsx"
+      ],
+      "algorithms": [
+        "Paginação server-side com clamp de página para lista de favoritos",
+        "Download client-side das imagens do carrossel em resolução original via fetch/blob"
+      ],
+      "complexity": "medium"
+    }
+  ]
+}

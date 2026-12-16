@@ -8,6 +8,8 @@
 
 Vigente desde 2026-12-14.
 
+Superado pela re-extração de 2026-12-16.
+
 ## Resumo da entrega
 
 Foi entregue o módulo inicial de entrada, controle de acesso em modo demonstração (`DEMO` vs. `ACTIVE`) e gestão de identidade do **milhaum** em aplicação Web Responsiva e PWA (Next.js App Router + TypeScript + Tailwind CSS + PostgreSQL/Prisma ORM + Resend). A entrega cobre cadastro mínimo por e-mail/senha, login social exclusivo via Google OAuth 2.0 (PKCE + vinculação por e-mail verificado), sessão persistente deslizante de 30 dias em cookie `HttpOnly`, proteção contra força bruta, redefinição de senha com limites anti-abuso e orientação para contas Google-only, além da trava cadastral `CompletarPerfilModal` (CPF, telefone, data de nascimento e endereço completo com CEP). Todas as **33 ações** previstas em `actions.md` foram concluídas e registradas em `progress.jsonl`.

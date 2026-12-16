@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { PublicSupplierProductDto } from "@/modules/dropshipping/types";
 
@@ -35,32 +36,49 @@ export function SupplierProductCard({
     <article className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md">
       <div>
         <div className="flex gap-3">
-          {thumb ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={thumb}
-              alt={product.title}
-              className="h-20 w-20 shrink-0 rounded-xl border border-slate-200 object-cover"
-            />
-          ) : (
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-2 text-center text-[11px] font-medium text-slate-400">
-              Sem foto
-            </div>
-          )}
+          <Link
+            href={`/dropshipping/${product.id}`}
+            className="shrink-0"
+            aria-label={`Ver detalhes de ${product.title}`}
+          >
+            {thumb ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={thumb}
+                alt={product.title}
+                className="h-20 w-20 rounded-xl border border-slate-200 object-cover transition hover:opacity-90"
+              />
+            ) : (
+              <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-2 text-center text-[11px] font-medium text-slate-400">
+                Sem foto
+              </div>
+            )}
+          </Link>
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
-                {product.supplierSku}
-              </span>
-              <span className="truncate text-[11px] font-medium text-slate-500">
-                {product.supplierName}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                  {product.supplierSku}
+                </span>
+                <span className="truncate text-[11px] font-medium text-slate-500">
+                  {product.supplierName}
+                </span>
+              </div>
+              <Link
+                href={`/dropshipping/${product.id}`}
+                className="shrink-0 text-[11px] font-semibold text-amber-700 hover:underline"
+              >
+                Ver detalhes →
+              </Link>
             </div>
 
-            <h3 className="mt-1 line-clamp-2 text-sm font-semibold text-slate-900">
+            <Link
+              href={`/dropshipping/${product.id}`}
+              className="mt-1 block line-clamp-2 text-sm font-semibold text-slate-900 hover:text-amber-700"
+            >
               {product.title}
-            </h3>
+            </Link>
 
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               <span className="font-semibold text-slate-900">

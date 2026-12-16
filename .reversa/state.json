@@ -5,19 +5,84 @@
   "chat_language": "pt-br",
   "doc_language": "Português",
   "answer_mode": "chat",
-  "doc_level": "completo",
+  "doc_level": "essencial",
   "output_folder": "_reversa_sdd",
   "forward_folder": "_reversa_forward",
-  "phase": "reconhecimento",
-  "completed": [],
-  "pending": [
+  "phase": "concluido",
+  "completed": [
     "reconhecimento",
     "escavacao",
     "interpretacao",
     "geracao",
     "revisao"
   ],
-  "checkpoints": {},
+  "pending": [],
+  "checkpoints": {
+    "scout": {
+      "completed_at": "2026-12-16T18:40:00Z",
+      "files": [
+        "_reversa_sdd/inventory.md",
+        "_reversa_sdd/dependencies.md",
+        ".reversa/context/surface.json"
+      ]
+    },
+    "archaeologist": {
+      "completed_at": "2026-12-16T18:50:00Z",
+      "modules_analyzed": [
+        "auth",
+        "marketplaces",
+        "management",
+        "dropshipping"
+      ],
+      "modules_pending": [],
+      "files": [
+        "_reversa_sdd/code-analysis.md",
+        ".reversa/context/modules.json"
+      ]
+    },
+    "detective": {
+      "completed_at": "2026-12-16T18:58:00Z",
+      "files": [
+        "_reversa_sdd/domain.md",
+        "_reversa_sdd/state-machines.md"
+      ]
+    },
+    "architect": {
+      "completed_at": "2026-12-16T19:05:00Z",
+      "files": [
+        "_reversa_sdd/architecture.md",
+        "_reversa_sdd/c4-context.md"
+      ]
+    },
+    "redator_progress": {
+      "total": 18,
+      "completed": 18,
+      "last_file": "catalogo-e-favoritos-dropshipping/tasks.md",
+      "units_completed": 6,
+      "updated_at": "2026-12-16T19:28:00Z"
+    },
+    "writer": {
+      "completed_at": "2026-12-16T19:28:00Z",
+      "units": [
+        "autenticacao-e-sessao",
+        "recuperacao-de-senha-e-perfil",
+        "conexao-de-marketplaces",
+        "gestao-de-produtos-proprios",
+        "construtor-de-anuncios",
+        "catalogo-e-favoritos-dropshipping"
+      ],
+      "files_count": 18
+    },
+    "reviewer": {
+      "completed_at": "2026-12-16T19:33:00Z",
+      "confidence_pct": 96.8,
+      "files": [
+        "_reversa_sdd/confidence-report.md",
+        "_reversa_sdd/gaps.md",
+        "_reversa_sdd/questions.md"
+      ]
+    }
+  },
   "newproject_progress": {
     "mode": "guiado",
     "stage": "done",

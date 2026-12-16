@@ -259,7 +259,6 @@ export class ListingService {
             title: dropProd.title,
             description: dropProd.description,
             imageUrl:
-              variant?.imageUrl ??
               dropProd.mainImageUrl ??
               dropProd.imageUrls[0] ??
               null,

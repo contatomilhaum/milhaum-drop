@@ -27,7 +27,17 @@
 
 ## 3. Histórico de re-extrações
 
-> Vazio — será preenchido quando `/reversa` for executado sobre o código implementado.
+### Re-extração 2026-12-16 15:54
+
+| ID | Veredito | Observação |
+|----|----------|------------|
+| W001 | 🟢 verde | Regra confirmada em `_reversa_sdd/autenticacao-e-sessao/requirements.md` e `_reversa_sdd/domain.md#RN-AUTH-01` (`accessTier = DEMO`, `cpf = null`, `profileCompleted = false`). |
+| W002 | 🟢 verde | Confirmado em `autenticacao-e-sessao/design.md` (`HttpGoogleOAuthClient`, PKCE S256, timeout 10s, vinculação por `emailVerified`). |
+| W003 | 🟢 verde | Confirmado em `autenticacao-e-sessao/requirements.md` (`milhaum_session`, 30d sliding refresh, rate limit 5 falhas / 15 min). |
+| W004 | 🟢 verde | Confirmado em `recuperacao-de-senha-e-perfil/requirements.md` (30 min, 3/60 min, cooldown 60s, orientação Google-only). |
+| W005 | 🟢 verde | Confirmado em `recuperacao-de-senha-e-perfil/design.md` (`isValidCpf`, 9 campos em `getMissingProfileFields`, `/api/profile/completeness`). |
+| W006 | 🟢 verde | Confirmado em `autenticacao-e-sessao/design.md` (`POST /api/auth/logout`, `requirePageSession` redirecionando para `/login`). |
+| W007 | 🟢 verde | Confirmado em `recuperacao-de-senha-e-perfil/design.md` e `domain.md#modelo-de-acesso` (`assertActiveSubscription`). |
 
 ## 4. Arquivadas
 

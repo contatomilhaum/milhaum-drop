@@ -1,0 +1,69 @@
+{
+  "generated_at": "2026-12-16T18:40:00Z",
+  "project_root": "c:\\Users\\hstrg\\projetos\\milhaum",
+  "languages": [
+    { "name": "TypeScript", "extensions": [".ts", ".tsx"], "file_count": 137 },
+    { "name": "SQL", "extensions": [".sql"], "file_count": 7 },
+    { "name": "Prisma", "extensions": [".prisma"], "file_count": 1 },
+    { "name": "JavaScript", "extensions": [".js"], "file_count": 1 },
+    { "name": "CSS", "extensions": [".css"], "file_count": 1 }
+  ],
+  "primary_language": "TypeScript",
+  "frameworks": [
+    { "name": "Next.js", "version": "15.5.4", "source": "package.json" },
+    { "name": "React", "version": "19.1.1", "source": "package.json" },
+    { "name": "Prisma", "version": "6.16.2", "source": "package.json" },
+    { "name": "Tailwind CSS", "version": "4.1.13", "source": "package.json" },
+    { "name": "Zod", "version": "3.25.76", "source": "package.json" },
+    { "name": "ExcelJS", "version": "4.4.0", "source": "package.json" }
+  ],
+  "package_manager": "npm",
+  "entry_points": [
+    { "path": "src/app/layout.tsx", "type": "app_entry" },
+    { "path": "src/app/page.tsx", "type": "home_page" },
+    { "path": "src/app/manifest.ts", "type": "pwa_manifest" },
+    { "path": "src/app/dropshipping/page.tsx", "type": "module_page" },
+    { "path": "src/app/dropshipping/[id]/page.tsx", "type": "module_detail_page" },
+    { "path": "src/app/gerenciamento/produtos/page.tsx", "type": "module_page" },
+    { "path": "src/app/gerenciamento/anuncios/page.tsx", "type": "module_page" },
+    { "path": "src/app/configuracoes/integracoes/page.tsx", "type": "module_page" }
+  ],
+  "config_files": [
+    "package.json",
+    "tsconfig.json",
+    "next.config.ts",
+    "postcss.config.mjs",
+    "vitest.config.ts",
+    ".env.example"
+  ],
+  "ci_cd": [],
+  "database_hints": [
+    { "path": "prisma/schema.prisma", "type": "prisma_schema" },
+    { "path": "prisma/migrations/", "type": "migrations_dir" }
+  ],
+  "test_framework": "Vitest",
+  "test_file_count": 18,
+  "modules": [
+    "auth",
+    "marketplaces",
+    "management",
+    "dropshipping"
+  ],
+  "total_files": 174,
+  "organization_suggestion": {
+    "granularity": "module",
+    "rationale": "Os domínios de negócio do projeto estão organizados explicitamente em pastas dedicadas dentro de src/modules/: auth/, marketplaces/, management/ e dropshipping/.",
+    "signals": [
+      {
+        "type": "top_level_domain_folders",
+        "evidence": [
+          "src/modules/auth/",
+          "src/modules/marketplaces/",
+          "src/modules/management/",
+          "src/modules/dropshipping/"
+        ]
+      }
+    ],
+    "features": []
+  }
+}

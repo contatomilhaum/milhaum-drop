@@ -8,6 +8,8 @@
 
 Vigente desde 2026-12-15.
 
+Superado pela re-extração de 2026-12-16.
+
 ## Resumo da entrega
 
 Foi entregue o módulo **Gerenciamento** (`Products` e `Listings`) do **milhaum** estruturado em duas etapas distintas conforme definido nos esclarecimentos da sessão `2026-12-15`: (1) cadastro manual e em lote (`.xlsx`/`.csv`) de **Produtos Internos** em `/gerenciamento/produtos` sem qualquer vínculo com marketplaces, com suporte a imagem por URL externa validada ou upload direto em object storage (JPG/PNG/WebP até 5 MB) e características padrão opcionais (`Marca`, `NCM`, `Peso`, `Dimensões`); e (2) montagem e gestão de **Anúncios** internos em `/gerenciamento/anuncios` (`CatalogListing`) compostos por lista de produtos próprios e estrutura de lista de produtos de dropshipping já modelada e preparada para `004-dropshipping-catalog`, aplicando herança automática editável para anúncios de 1 único produto e preenchimento manual para kits com mais de 1 produto. Os anúncios concluem em estado interno `DRAFT` / `READY_FOR_INTEGRATION` com ponto de extensão `ListingPublicationHook` pronto para a etapa dedicada de publicação nos marketplaces, mantendo o fluxo contrário de importação de anúncios externos fora do MVP. Todas as **34 ações** previstas em `actions.md` foram concluídas e registradas em `progress.jsonl`.

@@ -20,7 +20,6 @@ export interface SupplierVariantInventoryRecord {
   trackQuantity: boolean;
   quantity: number;
   availabilityStatus: SupplierVariantAvailability;
-  imageUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -68,7 +67,6 @@ export interface PublicSupplierVariantDto {
   availabilityStatus: SupplierVariantAvailability;
   stockDisplay: string;
   inStock: boolean;
-  imageUrl: string | null;
 }
 
 export interface PublicSupplierProductDto {
@@ -129,7 +127,6 @@ export interface UpsertSupplierVariantInput {
   trackQuantity: boolean;
   quantity: number;
   availabilityStatus: SupplierVariantAvailability;
-  imageUrl: string | null;
 }
 
 export interface UpsertSupplierProductInput {
@@ -179,6 +176,10 @@ export interface DropshippingRepository {
   findActiveCatalogProductById(
     supplierProductId: string
   ): Promise<SupplierProductRecord | null>;
+  findActiveCatalogProductDetailForUser(params: {
+    userId: string;
+    supplierProductId: string;
+  }): Promise<{ product: SupplierProductRecord; savedAt: Date | null } | null>;
   findCatalogProductsByIds(
     supplierProductIds: string[]
   ): Promise<SupplierProductRecord[]>;
@@ -340,7 +341,6 @@ export const supplierProductUpsertSchema = z.object({
         availabilityStatus: z
           .enum(["IN_STOCK", "OUT_OF_STOCK"])
           .default("IN_STOCK"),
-        imageUrl: safeImageUrlField.nullable().default(null),
       })
     )
     .default([]),
@@ -431,7 +431,6 @@ export function toPublicSupplierVariantDto(
     availabilityStatus: inStock ? variant.availabilityStatus : "OUT_OF_STOCK",
     stockDisplay,
     inStock,
-    imageUrl: variant.imageUrl,
   };
 }
 
@@ -447,14 +446,22 @@ export function toPublicSupplierProductDto(
     variants: record.variants,
   });
 
+  const galleryImages = Array.from(
+    new Set(
+      [record.mainImageUrl, ...record.imageUrls].filter(
+        (url): url is string => Boolean(url && url.trim().length > 0)
+      )
+    )
+  );
+
   return {
     id: record.id,
     supplierName: record.supplierName,
     supplierSku: record.supplierSku,
     title: record.title,
     description: record.description,
-    mainImageUrl: record.mainImageUrl ?? record.imageUrls[0] ?? null,
-    imageUrls: record.imageUrls,
+    mainImageUrl: galleryImages[0] ?? null,
+    imageUrls: galleryImages,
     baseCostPrice: record.baseCostPrice,
     brand: record.brand,
     ncm: record.ncm,

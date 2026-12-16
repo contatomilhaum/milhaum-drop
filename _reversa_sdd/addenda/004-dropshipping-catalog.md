@@ -8,6 +8,8 @@
 
 Vigente desde 2026-12-16.
 
+Superado pela re-extração de 2026-12-16.
+
 ## Resumo da entrega
 
 Foi entregue o módulo **Dropshipping** do **milhaum** (`004-dropshipping-catalog`) ancorado em base própria no PostgreSQL e mídias segregadas no prefixo `dropshipping/` do `ObjectStorageProvider` (iniciando no Vercel Blob e desacoplado para migração futura ao Cloudflare R2). Em `/dropshipping`, o lojista navega pelo **Catálogo de Fabricantes**, gerencia sua curadoria pessoal **"Meus Anúncios"** (`10` itens por página, busca por nome/fabricante/SKU, sanfona `"Ver variações"` destacando `"Esgotado"` em vermelho, modal `RemoverAnuncio` com ajuste de página e trava anti-duplo clique `"Aguarde..."`) e aciona **"Criar Anúncio"** para montar Anúncios em `/gerenciamento/anuncios` via `dropshipping_product_ids` e `catalog_listing_items` (sem duplicar em Produtos Próprios, com herança editável de descrição, marca, NCM, peso e dimensões para 1 produto e soma de custos em kits mistos). Conforme decisão da sessão `2026-12-16`, não há criação de pedido ao fabricante diretamente na página do produto de Dropshipping, ficando o Registro Interno ao fabricante (com resumo copiável, trava `CompletarPerfil` e exigência `ACTIVE`) formalizado como contrato de fronteira para **`Vendas > Meus Pedidos`** (`005-sales-abc-orders`). Todas as **27 ações** previstas em `actions.md` foram concluídas e registradas em `progress.jsonl`.

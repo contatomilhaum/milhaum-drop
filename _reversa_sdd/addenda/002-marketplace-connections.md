@@ -8,6 +8,8 @@
 
 Vigente desde 2026-12-14.
 
+Superado pela re-extração de 2026-12-16.
+
 ## Resumo da entrega
 
 Foi entregue o módulo de conexões OAuth 2.0 no nível de conta/loja do **milhaum** para **Mercado Livre**, **Shopee** e **TikTok Shop**, permitindo a usuários com assinatura ativa (`ACTIVE`) conectar múltiplas contas por canal, atribuir apelidos customizados para os filtros globais, renovar tokens automaticamente com lock *single-flight* e transição para `Requer Reconexão` em caso de revogação, e desconectar lojas preservando histórico. Conforme definido no esclarecimento da feature, o acesso mantém a trava `DEMO` vs. `ACTIVE` herdada de `001-user-authentication`, adota conectores oficiais completos sem fluxo simulado na UI, bloqueia vínculo ativo duplicado da mesma loja entre usuários distintos (`RN-06`) e conclui conexões diretamente como `Ativa` com `last_sync_at = null` e ponto de extensão `MarketplaceSyncHook` pronto para os módulos Gerenciamento e Vendas. Todas as **33 ações** previstas em `actions.md` foram concluídas e registradas em `progress.jsonl`.

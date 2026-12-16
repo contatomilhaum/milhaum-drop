@@ -207,6 +207,40 @@ export class DropshippingCatalogService {
     };
   }
 
+  async getProductDetail(
+    userId: string,
+    rawSupplierProductId: string
+  ): Promise<PublicSupplierProductDto> {
+    if (this.autoSeed) {
+      await ensureDropshippingCatalogSeeded(this.repo);
+    }
+
+    const parsedId = supplierProductIdParamSchema.safeParse(rawSupplierProductId);
+    if (!parsedId.success) {
+      throw new AppError({
+        status: 400,
+        code: "VALIDATION_ERROR",
+        field: "supplierProductId",
+        message: "Identificador de produto inválido.",
+      });
+    }
+
+    const found = await this.repo.findActiveCatalogProductDetailForUser({
+      userId,
+      supplierProductId: parsedId.data,
+    });
+
+    if (!found) {
+      throw new AppError({
+        status: 404,
+        code: "SUPPLIER_PRODUCT_NOT_FOUND",
+        message: "Produto não encontrado no Catálogo de Fabricantes.",
+      });
+    }
+
+    return toPublicSupplierProductDto(found.product, found.savedAt);
+  }
+
   async listAvailableForListingBuilder(
     userId: string
   ): Promise<PublicSupplierProductDto[]> {
