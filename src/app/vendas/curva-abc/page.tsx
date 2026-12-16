@@ -1,21 +1,21 @@
 import { AppShell } from "@/components/auth/AppShell";
-import { ModulePlaceholder } from "@/components/layout/ModulePlaceholder";
+import { AbcCurveClient } from "@/components/sales/AbcCurveClient";
 import { requireShellSession } from "@/lib/auth/load-shell-context";
+import { createSalesModule } from "@/modules/sales";
+
+export const dynamic = "force-dynamic";
 
 export default async function CurvaAbcPage() {
   const { publicUser, reauthRequiredCount } = await requireShellSession();
+  const { repo, salesService } = createSalesModule();
+  const [initialData, connections] = await Promise.all([
+    salesService.getAbcCurve(publicUser.id, { period: "30d" }),
+    repo.listUserConnections(publicUser.id),
+  ]);
 
   return (
     <AppShell user={publicUser} reauthRequiredCount={reauthRequiredCount}>
-      <ModulePlaceholder
-        sectionLabel="Vendas · Curva ABC"
-        title="Curva ABC de Produtos"
-        description="Identifique rapidamente os produtos que concentram seu faturamento e margem (Curvas A, B, C e Z)."
-        highlights={[
-          "4 cards consolidados (Curva A, B, C e Z) com unidades vendidas, faturamento e lucro bruto (%)",
-          "Tabela ranqueada por produto com badge de classificação e filtros de loja/conta",
-        ]}
-      />
+      <AbcCurveClient initialData={initialData} connections={connections} />
     </AppShell>
   );
 }

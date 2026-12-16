@@ -41,6 +41,24 @@ enum SupplierVariantAvailability {
   OUT_OF_STOCK
 }
 
+enum SalesOrderOrigin {
+  MARKETPLACE
+  MANUAL
+}
+
+enum SalesOrderStatus {
+  PENDING
+  PAID
+  CANCELED
+  REFUNDED
+}
+
+enum SupplierOrderStatus {
+  CREATED
+  SENT
+  CANCELED
+}
+
 model User {
   id                  String   @id @default(uuid()) @db.Uuid
   name                String   @db.VarChar(150)
@@ -72,8 +90,14 @@ model User {
   productVariants        ProductVariant[]
   catalogListings        CatalogListing[]
   managementAuditLogs    ManagementAuditLog[]
-  savedDropshippingItems UserSavedCatalogItem[]
-  dropshippingAuditLogs  DropshippingAuditLog[]
+  savedDropshippingItems      UserSavedCatalogItem[]
+  dropshippingAuditLogs       DropshippingAuditLog[]
+  salesOrders                 SalesOrder[]
+  orderEventualCosts          OrderEventualCost[]
+  salesUserSettings           SalesUserSettings?
+  salesConnectionTaxOverrides SalesConnectionTaxOverride[]
+  supplierOrders              SupplierOrder[]
+  salesAuditLogs              SalesAuditLog[]
 
   @@map("users")
 }
@@ -159,8 +183,10 @@ model MarketplaceConnection {
   createdAt             DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  auditLogs MarketplaceAuditLog[]
+  user        User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auditLogs   MarketplaceAuditLog[]
+  salesOrders SalesOrder[]
+  taxOverride SalesConnectionTaxOverride?
 
   @@unique([userId, marketplace, externalSellerId])
   @@index([userId, status])
@@ -222,9 +248,10 @@ model InternalProduct {
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  variants     ProductVariant[]
-  listingItems CatalogListingItem[]
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  variants        ProductVariant[]
+  listingItems    CatalogListingItem[]
+  salesOrderItems SalesOrderItem[]
 
   @@index([userId, deletedAt, createdAt])
   @@map("internal_products")
@@ -244,9 +271,10 @@ model ProductVariant {
   updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  product      InternalProduct      @relation(fields: [productId], references: [id], onDelete: Cascade)
-  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  listingItems CatalogListingItem[]
+  product         InternalProduct      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingItems    CatalogListingItem[]
+  salesOrderItems SalesOrderItem[]
 
   @@index([productId, deletedAt])
   @@index([userId, deletedAt])
@@ -276,8 +304,9 @@ model CatalogListing {
   updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt              DateTime?            @map("deleted_at") @db.Timestamptz(6)
 
-  user  User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items CatalogListingItem[]
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items       CatalogListingItem[]
+  salesOrders SalesOrder[]
 
   @@index([userId, deletedAt, createdAt])
   @@index([userId, status])
@@ -351,9 +380,11 @@ model SupplierProduct {
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  variants     SupplierVariantInventory[]
-  savedByUsers UserSavedCatalogItem[]
-  listingItems CatalogListingItem[]
+  variants        SupplierVariantInventory[]
+  savedByUsers    UserSavedCatalogItem[]
+  listingItems    CatalogListingItem[]
+  salesOrderItems SalesOrderItem[]
+  supplierOrders  SupplierOrder[]
 
   @@index([active, createdAt])
   @@map("supplier_products")
@@ -374,6 +405,8 @@ model SupplierVariantInventory {
 
   supplierProduct SupplierProduct      @relation(fields: [supplierProductId], references: [id], onDelete: Cascade)
   listingItems    CatalogListingItem[]
+  salesOrderItems SalesOrderItem[]
+  supplierOrders  SupplierOrder[]
 
   @@index([supplierProductId])
   @@map("supplier_variant_inventory")
@@ -407,4 +440,163 @@ model DropshippingAuditLog {
 
   @@index([userId, createdAt])
   @@map("dropshipping_audit_logs")
+}
+
+
+model SalesOrder {
+  id                    String              @id @default(uuid()) @db.Uuid
+  userId                String              @map("user_id") @db.Uuid
+  originType            SalesOrderOrigin    @map("origin_type")
+  connectionId          String?             @map("connection_id") @db.Uuid
+  marketplace           MarketplaceChannel?
+  catalogListingId      String?             @map("catalog_listing_id") @db.Uuid
+  externalOrderId       String              @map("external_order_id") @db.VarChar(128)
+  externalListingId     String?             @map("external_listing_id") @db.VarChar(128)
+  status                SalesOrderStatus    @default(PAID)
+  logisticType          String?             @map("logistic_type") @db.VarChar(80)
+  orderCreatedAt        DateTime            @map("order_created_at") @db.Timestamptz(6)
+  orderApprovedAt       DateTime?           @map("order_approved_at") @db.Timestamptz(6)
+  grossTotal            Decimal             @map("gross_total") @db.Decimal(12, 2)
+  marketplaceCommission Decimal             @default(0) @map("marketplace_commission") @db.Decimal(12, 2)
+  shippingFee           Decimal             @default(0) @map("shipping_fee") @db.Decimal(12, 2)
+  marketplaceNetAmount  Decimal             @map("marketplace_net_amount") @db.Decimal(12, 2)
+  taxRatePct            Decimal             @default(0) @map("tax_rate_pct") @db.Decimal(5, 2)
+  taxAmount             Decimal             @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  productCostTotal      Decimal             @default(0) @map("product_cost_total") @db.Decimal(12, 2)
+  extraCostTotal        Decimal             @default(0) @map("extra_cost_total") @db.Decimal(12, 2)
+  eventualCostTotal     Decimal             @default(0) @map("eventual_cost_total") @db.Decimal(12, 2)
+  netProfit             Decimal             @map("net_profit") @db.Decimal(12, 2)
+  marginPct             Decimal             @map("margin_pct") @db.Decimal(6, 2)
+  isEstimated           Boolean             @default(false) @map("is_estimated")
+  syncedAt              DateTime            @default(now()) @map("synced_at") @db.Timestamptz(6)
+  createdAt             DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connection     MarketplaceConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  catalogListing CatalogListing?        @relation(fields: [catalogListingId], references: [id], onDelete: SetNull)
+  items          SalesOrderItem[]
+  eventualCosts  OrderEventualCost[]
+
+  @@unique([userId, connectionId, externalOrderId])
+  @@index([userId, orderCreatedAt])
+  @@index([userId, status, orderCreatedAt])
+  @@index([userId, originType, marketplace])
+  @@map("sales_orders")
+}
+
+model SalesOrderItem {
+  id                String                @id @default(uuid()) @db.Uuid
+  salesOrderId      String                @map("sales_order_id") @db.Uuid
+  sourceType        ManagementItemSource? @map("source_type")
+  internalProductId String?               @map("internal_product_id") @db.Uuid
+  productVariantId  String?               @map("product_variant_id") @db.Uuid
+  supplierProductId String?               @map("supplier_product_id") @db.Uuid
+  supplierVariantId String?               @map("supplier_variant_id") @db.Uuid
+  externalListingId String?               @map("external_listing_id") @db.VarChar(128)
+  externalSku       String?               @map("external_sku") @db.VarChar(80)
+  title             String                @db.VarChar(255)
+  imageUrl          String?               @map("image_url")
+  quantity          Int
+  unitPrice         Decimal               @map("unit_price") @db.Decimal(12, 2)
+  totalPrice        Decimal               @map("total_price") @db.Decimal(12, 2)
+  unitCostSnapshot  Decimal               @default(0) @map("unit_cost_snapshot") @db.Decimal(12, 2)
+  extraCostSnapshot Decimal               @default(0) @map("extra_cost_snapshot") @db.Decimal(12, 2)
+  costLinked        Boolean               @default(false) @map("cost_linked")
+  itemNetAmount     Decimal               @map("item_net_amount") @db.Decimal(12, 2)
+  itemTaxAmount     Decimal               @default(0) @map("item_tax_amount") @db.Decimal(12, 2)
+  itemProfit        Decimal               @map("item_profit") @db.Decimal(12, 2)
+  itemMarginPct     Decimal               @map("item_margin_pct") @db.Decimal(6, 2)
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  salesOrder      SalesOrder                @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  internalProduct InternalProduct?          @relation(fields: [internalProductId], references: [id], onDelete: SetNull)
+  productVariant  ProductVariant?           @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
+  supplierProduct SupplierProduct?          @relation(fields: [supplierProductId], references: [id], onDelete: SetNull)
+  supplierVariant SupplierVariantInventory? @relation(fields: [supplierVariantId], references: [id], onDelete: SetNull)
+  supplierOrder   SupplierOrder?
+
+  @@index([salesOrderId])
+  @@index([internalProductId])
+  @@index([supplierProductId])
+  @@map("sales_order_items")
+}
+
+model OrderEventualCost {
+  id           String   @id @default(uuid()) @db.Uuid
+  salesOrderId String   @map("sales_order_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  amount       Decimal  @db.Decimal(12, 2)
+  description  String?  @db.VarChar(120)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([salesOrderId, createdAt])
+  @@map("order_eventual_costs")
+}
+
+model SalesUserSettings {
+  userId            String   @id @map("user_id") @db.Uuid
+  defaultTaxRatePct Decimal  @default(0) @map("default_tax_rate_pct") @db.Decimal(5, 2)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sales_user_settings")
+}
+
+model SalesConnectionTaxOverride {
+  connectionId String   @id @map("connection_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  taxRatePct   Decimal  @map("tax_rate_pct") @db.Decimal(5, 2)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  connection MarketplaceConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sales_connection_tax_overrides")
+}
+
+model SupplierOrder {
+  id                String              @id @default(uuid()) @db.Uuid
+  userId            String              @map("user_id") @db.Uuid
+  salesOrderItemId  String              @unique @map("sales_order_item_id") @db.Uuid
+  supplierProductId String              @map("supplier_product_id") @db.Uuid
+  supplierVariantId String?             @map("supplier_variant_id") @db.Uuid
+  supplierName      String              @map("supplier_name") @db.VarChar(150)
+  variantSku        String              @map("variant_sku") @db.VarChar(80)
+  quantity          Int
+  unitCostSnapshot  Decimal             @map("unit_cost_snapshot") @db.Decimal(12, 2)
+  recipientSummary  Json                @map("recipient_summary") @db.JsonB
+  copyableSummary   String              @map("copyable_summary")
+  status            SupplierOrderStatus @default(CREATED)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user            User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  salesOrderItem  SalesOrderItem            @relation(fields: [salesOrderItemId], references: [id], onDelete: Cascade)
+  supplierProduct SupplierProduct           @relation(fields: [supplierProductId], references: [id], onDelete: Restrict)
+  supplierVariant SupplierVariantInventory? @relation(fields: [supplierVariantId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@map("supplier_orders")
+}
+
+model SalesAuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  entityType   String   @map("entity_type") @db.VarChar(32)
+  entityId     String?  @map("entity_id") @db.Uuid
+  eventType    String   @map("event_type") @db.VarChar(64)
+  ipAnonymized String?  @map("ip_anonymized") @db.VarChar(64)
+  metadata     Json?    @db.JsonB
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("sales_audit_logs")
 }

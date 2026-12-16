@@ -10,6 +10,7 @@ import type {
   PublicInternalProductDto,
 } from "@/modules/management/types";
 import { ListingFormModal } from "./ListingFormModal";
+import { ManualSaleModal } from "./ManualSaleModal";
 
 interface ListingsManagementClientProps {
   initialListings: PaginatedResult<PublicCatalogListingDto>;
@@ -69,6 +70,8 @@ export function ListingsManagementClient({
     Boolean(preselectedDropshippingProductId)
   );
   const [deleteTarget, setDeleteTarget] =
+    useState<PublicCatalogListingDto | null>(null);
+  const [manualSaleTarget, setManualSaleTarget] =
     useState<PublicCatalogListingDto | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -471,6 +474,16 @@ export function ListingsManagementClient({
                         </td>
                         <td className="py-3 text-right">
                           <div className="inline-flex flex-wrap justify-end gap-1.5">
+                            {item.status === "NOT_CONNECTED" ? (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => setManualSaleTarget(item)}
+                                className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
+                              >
+                                Efetuar venda manual
+                              </button>
+                            ) : null}
                             <button
                               type="button"
                               disabled={isBusy}
@@ -553,6 +566,16 @@ export function ListingsManagementClient({
                       </span>
                     </div>
                     <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 text-xs">
+                      {item.status === "NOT_CONNECTED" ? (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setManualSaleTarget(item)}
+                          className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800 disabled:opacity-50"
+                        >
+                          Efetuar venda manual
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         disabled={isBusy}
@@ -630,6 +653,17 @@ export function ListingsManagementClient({
           onSaved={(saved, isEditMode) => {
             setActivePreselectedDropId(null);
             handleSaved(saved, isEditMode);
+          }}
+        />
+      )}
+
+      {manualSaleTarget && (
+        <ManualSaleModal
+          listing={manualSaleTarget}
+          onClose={() => setManualSaleTarget(null)}
+          onSuccess={(message) => {
+            setManualSaleTarget(null);
+            setFeedback({ type: "success", text: message });
           }}
         />
       )}

@@ -1,9 +1,9 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/005-dropshipping-product-detail",
-  "feature-id": "005",
-  "short-name": "dropshipping-product-detail",
-  "started-at": "2026-12-16T13:52:00-03:00",
+  "feature-dir": "_reversa_forward/006-sales-abc-orders",
+  "feature-id": "006",
+  "short-name": "sales-abc-orders",
+  "started-at": "2026-12-16T16:20:00-03:00",
   "current-stage": "requirements",
   "stages-completed": [],
   "paused-features": []

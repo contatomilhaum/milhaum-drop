@@ -4,6 +4,7 @@ import type {
   DropshippingAuditLogInput,
   DropshippingRepository,
   SupplierProductRecord,
+  SupplierStockReservationPort,
   SupplierVariantAvailability,
   SupplierVariantInventoryRecord,
   SupplierVariationAttributeDefinition,
@@ -165,7 +166,9 @@ function buildSearchWhere(query: string): Prisma.SupplierProductWhereInput {
   };
 }
 
-export class PrismaDropshippingRepository implements DropshippingRepository {
+export class PrismaDropshippingRepository
+  implements DropshippingRepository, SupplierStockReservationPort
+{
   constructor(private readonly prisma: PrismaClient = getPrisma()) {}
 
   async countActiveCatalogProducts(): Promise<number> {
@@ -446,6 +449,84 @@ export class PrismaDropshippingRepository implements DropshippingRepository {
           ? (entry.metadata as Prisma.InputJsonValue)
           : Prisma.JsonNull,
       },
+    });
+  }
+
+  async reserveVariantStock(params: {
+    supplierProductId: string;
+    supplierVariantId: string | null;
+    quantity: number;
+  }): Promise<{ reserved: boolean; remainingQuantity: number }> {
+    const requested = Math.max(1, Math.trunc(params.quantity));
+    return this.prisma.$transaction(async (tx) => {
+      if (params.supplierVariantId) {
+        const variant = await tx.supplierVariantInventory.findFirst({
+          where: {
+            id: params.supplierVariantId,
+            supplierProductId: params.supplierProductId,
+          },
+        });
+        if (!variant || variant.availabilityStatus === "OUT_OF_STOCK") {
+          return { reserved: false, remainingQuantity: 0 };
+        }
+        if (!variant.trackQuantity) {
+          return { reserved: true, remainingQuantity: variant.quantity };
+        }
+
+        const updated = await tx.supplierVariantInventory.updateMany({
+          where: {
+            id: variant.id,
+            availabilityStatus: "IN_STOCK",
+            quantity: { gte: requested },
+          },
+          data: {
+            quantity: { decrement: requested },
+          },
+        });
+        if (updated.count === 0) {
+          return { reserved: false, remainingQuantity: variant.quantity };
+        }
+
+        const after = await tx.supplierVariantInventory.findUniqueOrThrow({
+          where: { id: variant.id },
+        });
+        if (after.quantity <= 0) {
+          await tx.supplierVariantInventory.update({
+            where: { id: variant.id },
+            data: { availabilityStatus: "OUT_OF_STOCK" },
+          });
+        }
+        return { reserved: true, remainingQuantity: after.quantity };
+      }
+
+      const product = await tx.supplierProduct.findFirst({
+        where: { id: params.supplierProductId, active: true },
+      });
+      if (!product) {
+        return { reserved: false, remainingQuantity: 0 };
+      }
+      if (!product.trackQuantity) {
+        return { reserved: true, remainingQuantity: product.stockQuantity };
+      }
+
+      const updated = await tx.supplierProduct.updateMany({
+        where: {
+          id: product.id,
+          active: true,
+          stockQuantity: { gte: requested },
+        },
+        data: {
+          stockQuantity: { decrement: requested },
+        },
+      });
+      if (updated.count === 0) {
+        return { reserved: false, remainingQuantity: product.stockQuantity };
+      }
+
+      const after = await tx.supplierProduct.findUniqueOrThrow({
+        where: { id: product.id },
+      });
+      return { reserved: true, remainingQuantity: after.stockQuantity };
     });
   }
 }

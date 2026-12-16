@@ -1,22 +1,21 @@
 import { AppShell } from "@/components/auth/AppShell";
-import { ModulePlaceholder } from "@/components/layout/ModulePlaceholder";
+import { SalesOrdersClient } from "@/components/sales/SalesOrdersClient";
 import { requireShellSession } from "@/lib/auth/load-shell-context";
+import { createSalesModule } from "@/modules/sales";
+
+export const dynamic = "force-dynamic";
 
 export default async function VendasPage() {
   const { publicUser, reauthRequiredCount } = await requireShellSession();
+  const { salesService } = createSalesModule();
+  const initialData = await salesService.listOrders(publicUser.id, {
+    period: "30d",
+    page: 1,
+  });
 
   return (
     <AppShell user={publicUser} reauthRequiredCount={reauthRequiredCount}>
-      <ModulePlaceholder
-        sectionLabel="Vendas"
-        title="Listagem de Vendas"
-        description="Acompanhe todos os pedidos dos marketplaces conectados com filtros avançados e demonstrativo financeiro detalhado."
-        highlights={[
-          "Filtros por período, marketplace, conta/loja e busca por pedido ou SKU",
-          "Cards com comissão, taxa logística, imposto, custo do produto, lucro e margem (%)",
-          "Visão expandida do pedido com opção de adicionar custo eventual",
-        ]}
-      />
+      <SalesOrdersClient initialData={initialData} />
     </AppShell>
   );
 }
