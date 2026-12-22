@@ -610,15 +610,16 @@ model SupplierOrder {
 }
 
 model SupplierBrandPixKey {
-  id           String   @id @default(uuid()) @db.Uuid
-  brandKey     String   @unique @map("brand_key") @db.VarChar(120)
-  brandName    String   @map("brand_name") @db.VarChar(120)
-  pixKey       String   @map("pix_key") @db.VarChar(140)
-  merchantName String   @map("merchant_name") @db.VarChar(60)
-  merchantCity String   @map("merchant_city") @db.VarChar(40)
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String   @id @default(uuid()) @db.Uuid
+  brandKey        String   @unique @map("brand_key") @db.VarChar(120)
+  brandName       String   @map("brand_name") @db.VarChar(120)
+  pixKey          String   @map("pix_key") @db.VarChar(140)
+  merchantName    String   @map("merchant_name") @db.VarChar(60)
+  merchantCity    String   @map("merchant_city") @db.VarChar(40)
+  logisticAddress String?  @map("logistic_address") @db.VarChar(300)
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("supplier_brand_pix_keys")
 }

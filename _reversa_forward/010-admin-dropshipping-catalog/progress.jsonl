@@ -18,3 +18,5 @@
 {"ts":"2026-12-22T16:13:03-03:00","action":"T018","status":"done","files":["src/components/admin/dropshipping/AdminDropshippingImportTab.tsx","src/components/admin/dropshipping/AdminSuppliersTab.tsx"]}
 {"ts":"2026-12-22T16:13:03-03:00","action":"T019","status":"done","files":["src/app/admin/dropshipping/page.tsx","src/components/admin/dropshipping/AdminDropshippingClient.tsx"]}
 {"ts":"2026-12-22T16:13:03-03:00","action":"T020","status":"done","files":["tests/integration/admin-dropshipping-api.test.ts"]}
+{"ts":"2026-12-22T17:03:00-03:00","action":"E001","status":"done","files":["src/components/admin/dropshipping/AdminDropshippingProductModal.tsx","src/modules/sales/supplier-order.service.ts"]}
+{"ts":"2026-12-22T17:06:00-03:00","action":"E002","status":"done","files":["prisma/schema.prisma","prisma/migrations/0013_supplier_logistic_address/migration.sql","src/modules/admin/dropshipping.types.ts","src/modules/admin/supplier-pix.service.ts","src/modules/admin/prisma-admin-dropshipping.repository.ts","src/components/admin/dropshipping/AdminSuppliersTab.tsx"]}

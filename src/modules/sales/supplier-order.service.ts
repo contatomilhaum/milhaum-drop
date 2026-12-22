@@ -103,6 +103,7 @@ export class SupplierOrderService {
   ) {}
 
   private async resolvePixData(params: {
+    supplierName: string | null;
     brand: string | null;
     amount: number;
     txid: string;
@@ -114,8 +115,14 @@ export class SupplierOrderService {
     pixPayload: string;
   }> {
     await this.repo.ensureBrandPixKeysSeeded(INITIAL_BRAND_PIX_KEYS);
-    const brandEntry = await this.repo.findBrandPixKeyByBrand(params.brand);
-    const resolved = brandEntry ?? DEFAULT_FALLBACK_BRAND_PIX;
+    const bySupplier = params.supplierName
+      ? await this.repo.findBrandPixKeyByBrand(params.supplierName)
+      : null;
+    const byBrand =
+      !bySupplier && params.brand
+        ? await this.repo.findBrandPixKeyByBrand(params.brand)
+        : null;
+    const resolved = bySupplier ?? byBrand ?? DEFAULT_FALLBACK_BRAND_PIX;
     const pixAmount = roundMoney(Math.max(0, params.amount));
     const pixPayload = buildPixEmvPayload({
       pixKey: resolved.pixKey,
@@ -173,6 +180,8 @@ export class SupplierOrderService {
       variantId: item.supplierVariantId,
     });
 
+    const supplierName =
+      supplierInfo?.supplierName ?? item.supplierOrder?.supplierName ?? null;
     const brand = supplierInfo?.brand ?? item.supplierOrder?.brand ?? null;
     const existing = item.supplierOrder;
 
@@ -181,7 +190,7 @@ export class SupplierOrderService {
       return {
         brand,
         pixKey: existing.pixKey,
-        merchantName: brand ?? existing.supplierName,
+        merchantName: existing.supplierName ?? brand ?? "FORNECEDOR",
         merchantCity: "BRASIL",
         pixAmount:
           existing.pixAmount ??
@@ -192,6 +201,7 @@ export class SupplierOrderService {
     }
 
     const pixData = await this.resolvePixData({
+      supplierName,
       brand,
       amount: item.unitCostSnapshot * item.quantity,
       txid: item.id,
@@ -301,6 +311,7 @@ export class SupplierOrderService {
       item.externalSku ?? supplierInfo?.sku ?? item.supplierProductId;
 
     const pixData = await this.resolvePixData({
+      supplierName,
       brand,
       amount: item.unitCostSnapshot * item.quantity,
       txid: item.id,

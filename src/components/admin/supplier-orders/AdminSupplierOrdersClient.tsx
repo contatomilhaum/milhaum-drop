@@ -129,73 +129,89 @@ export function AdminSupplierOrdersClient() {
           setPage(1);
           setQ(queryInput.trim());
         }}
-        className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-3 lg:grid-cols-6"
+        className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
       >
-        <input
-          type="search"
-          maxLength={120}
-          value={queryInput}
-          onChange={(e) => setQueryInput(e.target.value)}
-          placeholder="SKU, marca, vendedor ou venda..."
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm lg:col-span-2"
-        />
-        <select
-          aria-label="Filtrar por status"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value as "ALL" | SupplierOrderStatus);
-            setPage(1);
-          }}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-        >
-          <option value="ALL">Status: Todos</option>
-          <option value="CREATED">CREATED</option>
-          <option value="PAID">PAID</option>
-          <option value="SENT">SENT</option>
-          <option value="CANCELED">CANCELED</option>
-        </select>
-        <select
-          aria-label="Filtrar por documentos"
-          value={docFilter}
-          onChange={(e) => {
-            setDocFilter(e.target.value as AdminSupplierOrderDocFilter);
-            setPage(1);
-          }}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-        >
-          <option value="ALL">Docs: Todos</option>
-          <option value="WITH_RECEIPT">Com comprovante</option>
-          <option value="WHATSAPP">Via WhatsApp</option>
-          <option value="MISSING_LABEL">Etiqueta pendente</option>
-        </select>
-        <div className="flex gap-2">
+        <div className="grid gap-3 md:grid-cols-[1fr_auto_auto]">
           <input
-            type="date"
-            aria-label="Data inicial (BRT)"
-            value={from}
+            type="search"
+            maxLength={120}
+            value={queryInput}
+            onChange={(e) => setQueryInput(e.target.value)}
+            placeholder="SKU, marca, vendedor ou venda..."
+            className="min-w-0 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+          />
+          <select
+            aria-label="Filtrar por status"
+            value={status}
             onChange={(e) => {
-              setFrom(e.target.value);
+              setStatus(e.target.value as "ALL" | SupplierOrderStatus);
               setPage(1);
             }}
-            className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs"
-          />
-          <input
-            type="date"
-            aria-label="Data final (BRT)"
-            value={to}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none md:w-44"
+          >
+            <option value="ALL">Status: Todos</option>
+            <option value="CREATED">CREATED</option>
+            <option value="PAID">PAID</option>
+            <option value="SENT">SENT</option>
+            <option value="CANCELED">CANCELED</option>
+          </select>
+          <select
+            aria-label="Filtrar por documentos"
+            value={docFilter}
             onChange={(e) => {
-              setTo(e.target.value);
+              setDocFilter(e.target.value as AdminSupplierOrderDocFilter);
               setPage(1);
             }}
-            className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs"
-          />
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none md:w-48"
+          >
+            <option value="ALL">Docs: Todos</option>
+            <option value="WITH_RECEIPT">Com comprovante</option>
+            <option value="WHATSAPP">Via WhatsApp</option>
+            <option value="MISSING_LABEL">Etiqueta pendente</option>
+          </select>
         </div>
-        <button
-          type="submit"
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-        >
-          Buscar
-        </button>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="grid flex-1 gap-3 sm:max-w-md sm:grid-cols-2">
+            <label className="min-w-0 space-y-1">
+              <span className="block text-[11px] font-medium text-slate-500">
+                Data inicial (BRT)
+              </span>
+              <input
+                type="date"
+                aria-label="Data inicial (BRT)"
+                value={from}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                  setPage(1);
+                }}
+                className="min-w-0 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+              />
+            </label>
+            <label className="min-w-0 space-y-1">
+              <span className="block text-[11px] font-medium text-slate-500">
+                Data final (BRT)
+              </span>
+              <input
+                type="date"
+                aria-label="Data final (BRT)"
+                value={to}
+                onChange={(e) => {
+                  setTo(e.target.value);
+                  setPage(1);
+                }}
+                className="min-w-0 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            className="shrink-0 rounded-lg bg-slate-900 px-6 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+          >
+            Buscar
+          </button>
+        </div>
       </form>
 
       {errorMsg ? (

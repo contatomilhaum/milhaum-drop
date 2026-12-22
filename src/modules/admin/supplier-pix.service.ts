@@ -20,6 +20,7 @@ function toAdminSupplierPixDto(
     pixKey: entity.pixKey,
     merchantName: entity.merchantName,
     merchantCity: entity.merchantCity,
+    logisticAddress: entity.logisticAddress,
     active: entity.active,
     createdAt: entity.createdAt.toISOString(),
     updatedAt: entity.updatedAt.toISOString(),
@@ -58,6 +59,7 @@ export class AdminSupplierPixService {
       pixKeyMasked: maskPixKey(parsed.pixKey),
       merchantName: parsed.merchantName,
       merchantCity: parsed.merchantCity,
+      logisticAddress: parsed.logisticAddress,
       active: parsed.active,
       ipAnonymized: params.ipAnonymized,
     });
@@ -96,6 +98,7 @@ export class AdminSupplierPixService {
       pixKeyMasked: parsed.pixKey ? maskPixKey(parsed.pixKey) : undefined,
       merchantName: parsed.merchantName,
       merchantCity: parsed.merchantCity,
+      logisticAddress: parsed.logisticAddress,
       active: parsed.active,
       ipAnonymized: params.ipAnonymized,
     });

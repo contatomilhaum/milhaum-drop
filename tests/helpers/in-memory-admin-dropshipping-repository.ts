@@ -469,6 +469,7 @@ export class InMemoryAdminDropshippingRepository
     pixKeyMasked: string;
     merchantName: string;
     merchantCity: string;
+    logisticAddress: string | null;
     active: boolean;
     ipAnonymized: string | null;
   }): Promise<AdminSupplierPixEntity> {
@@ -488,6 +489,7 @@ export class InMemoryAdminDropshippingRepository
       pixKey: params.pixKey,
       merchantName: params.merchantName,
       merchantCity: params.merchantCity,
+      logisticAddress: params.logisticAddress,
       active: params.active,
       createdAt: now,
       updatedAt: now,
@@ -511,6 +513,7 @@ export class InMemoryAdminDropshippingRepository
     pixKeyMasked?: string;
     merchantName?: string;
     merchantCity?: string;
+    logisticAddress?: string | null;
     active?: boolean;
     ipAnonymized: string | null;
   }): Promise<AdminSupplierPixEntity | null> {
@@ -537,6 +540,8 @@ export class InMemoryAdminDropshippingRepository
       existing.merchantName = params.merchantName;
     if (params.merchantCity !== undefined)
       existing.merchantCity = params.merchantCity;
+    if (params.logisticAddress !== undefined)
+      existing.logisticAddress = params.logisticAddress;
     if (params.active !== undefined) existing.active = params.active;
     existing.updatedAt = new Date();
 

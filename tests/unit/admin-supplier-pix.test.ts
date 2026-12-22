@@ -16,11 +16,13 @@ describe("AdminSupplierPixService (Cadastrar fornecedor)", () => {
         brandName: "TermoSul Fábrica",
         pixKey: "financeiro@termosul.com.br",
         merchantName: "TERMOSUL LTDA",
-        merchantCity: "CURITIBA",
+        logisticAddress: "Av. das Indústrias, 500 - Curitiba/PR",
       },
     });
 
     expect(created.brandKey).toBe("termosul fabrica");
+    expect(created.merchantCity).toBe("BRASIL");
+    expect(created.logisticAddress).toBe("Av. das Indústrias, 500 - Curitiba/PR");
     expect(created.active).toBe(true);
     expect(JSON.stringify(repo.auditLogs[0])).not.toContain(
       "financeiro@termosul.com.br"

@@ -68,6 +68,7 @@ export interface AdminSupplierPixDto {
   pixKey: string;
   merchantName: string;
   merchantCity: string;
+  logisticAddress: string | null;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -119,6 +120,7 @@ export interface AdminSupplierPixEntity {
   pixKey: string;
   merchantName: string;
   merchantCity: string;
+  logisticAddress: string | null;
   active: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -278,6 +280,7 @@ export interface AdminDropshippingRepository {
     pixKeyMasked: string;
     merchantName: string;
     merchantCity: string;
+    logisticAddress: string | null;
     active: boolean;
     ipAnonymized: string | null;
   }): Promise<AdminSupplierPixEntity>;
@@ -290,6 +293,7 @@ export interface AdminDropshippingRepository {
     pixKeyMasked?: string;
     merchantName?: string;
     merchantCity?: string;
+    logisticAddress?: string | null;
     active?: boolean;
     ipAnonymized: string | null;
   }): Promise<AdminSupplierPixEntity | null>;
@@ -467,7 +471,8 @@ export const adminSupplierPixCreateSchema = z.object({
   brandName: z.string().trim().min(1, "Informe o nome do fornecedor/marca.").max(120),
   pixKey: z.string().trim().min(1, "Informe a chave PIX.").max(140),
   merchantName: z.string().trim().min(1, "Informe o nome do recebedor.").max(60),
-  merchantCity: z.string().trim().min(1, "Informe a cidade do recebedor.").max(40),
+  merchantCity: z.string().trim().min(1).max(40).default("BRASIL"),
+  logisticAddress: optionalTrimmedString(300),
   active: z.boolean().default(true),
 });
 
@@ -477,6 +482,19 @@ export const adminSupplierPixUpdateSchema = z
     pixKey: z.string().trim().min(1).max(140).optional(),
     merchantName: z.string().trim().min(1).max(60).optional(),
     merchantCity: z.string().trim().min(1).max(40).optional(),
+    logisticAddress: z
+      .string()
+      .optional()
+      .nullable()
+      .transform((v) => {
+        if (v === undefined) return undefined;
+        if (v === null) return null;
+        const t = v.trim();
+        return t.length > 0 ? t : null;
+      })
+      .refine((v) => v === undefined || v === null || v.length <= 300, {
+        message: "O endereço logístico deve ter no máximo 300 caracteres.",
+      }),
     active: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, {

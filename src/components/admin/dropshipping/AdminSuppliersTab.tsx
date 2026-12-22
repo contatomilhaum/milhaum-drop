@@ -16,7 +16,7 @@ export function AdminSuppliersTab({
   const [brandName, setBrandName] = useState("");
   const [pixKey, setPixKey] = useState("");
   const [merchantName, setMerchantName] = useState("");
-  const [merchantCity, setMerchantCity] = useState("");
+  const [logisticAddress, setLogisticAddress] = useState("");
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function AdminSuppliersTab({
     setBrandName("");
     setPixKey("");
     setMerchantName("");
-    setMerchantCity("");
+    setLogisticAddress("");
     setActive(true);
   }
 
@@ -36,7 +36,7 @@ export function AdminSuppliersTab({
     setBrandName(s.brandName);
     setPixKey(s.pixKey);
     setMerchantName(s.merchantName);
-    setMerchantCity(s.merchantCity);
+    setLogisticAddress(s.logisticAddress ?? "");
     setActive(s.active);
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -59,7 +59,7 @@ export function AdminSuppliersTab({
           brandName: brandName.trim(),
           pixKey: pixKey.trim(),
           merchantName: merchantName.trim(),
-          merchantCity: merchantCity.trim(),
+          logisticAddress: logisticAddress.trim() || null,
           active,
         }),
       });
@@ -189,14 +189,13 @@ export function AdminSuppliersTab({
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
-              Cidade do recebedor *
+              Endereço logístico
             </label>
             <input
-              required
-              maxLength={40}
-              value={merchantCity}
-              onChange={(e) => setMerchantCity(e.target.value)}
-              placeholder="Ex.: CURITIBA"
+              maxLength={300}
+              value={logisticAddress}
+              onChange={(e) => setLogisticAddress(e.target.value)}
+              placeholder="Rua, número, bairro, cidade/UF, CEP..."
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
@@ -237,7 +236,7 @@ export function AdminSuppliersTab({
                 <tr>
                   <th className="px-4 py-3">Fornecedor / Marca</th>
                   <th className="px-4 py-3">Chave PIX</th>
-                  <th className="px-4 py-3">Recebedor</th>
+                  <th className="px-4 py-3">Recebedor / Endereço logístico</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3 text-right">Ações</th>
                 </tr>
@@ -257,7 +256,10 @@ export function AdminSuppliersTab({
                       {s.pixKey}
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">
-                      {s.merchantName} · {s.merchantCity}
+                      <p className="font-medium text-slate-800">{s.merchantName}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {s.logisticAddress || "Endereço logístico não informado"}
+                      </p>
                     </td>
                     <td className="px-4 py-3">
                       <span

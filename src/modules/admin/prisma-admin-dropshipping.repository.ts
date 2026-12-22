@@ -720,6 +720,7 @@ export class PrismaAdminDropshippingRepository
     pixKeyMasked: string;
     merchantName: string;
     merchantCity: string;
+    logisticAddress: string | null;
     active: boolean;
     ipAnonymized: string | null;
   }): Promise<AdminSupplierPixEntity> {
@@ -732,6 +733,7 @@ export class PrismaAdminDropshippingRepository
             pixKey: params.pixKey,
             merchantName: params.merchantName,
             merchantCity: params.merchantCity,
+            logisticAddress: params.logisticAddress,
             active: params.active,
           },
         });
@@ -765,6 +767,7 @@ export class PrismaAdminDropshippingRepository
     pixKeyMasked?: string;
     merchantName?: string;
     merchantCity?: string;
+    logisticAddress?: string | null;
     active?: boolean;
     ipAnonymized: string | null;
   }): Promise<AdminSupplierPixEntity | null> {
@@ -783,6 +786,7 @@ export class PrismaAdminDropshippingRepository
             pixKey: params.pixKey,
             merchantName: params.merchantName,
             merchantCity: params.merchantCity,
+            logisticAddress: params.logisticAddress,
             active: params.active,
           },
         });
@@ -792,7 +796,8 @@ export class PrismaAdminDropshippingRepository
           params.brandName === undefined &&
           params.pixKey === undefined &&
           params.merchantName === undefined &&
-          params.merchantCity === undefined;
+          params.merchantCity === undefined &&
+          params.logisticAddress === undefined;
 
         await tx.adminAuditLog.create({
           data: {

@@ -56,9 +56,16 @@
 
 - Todas as 14 ações concluídas (`14/14`).
 
+## Emendas
+
+| ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
+|----|-----------|--------------|-------------|--------------|-------------|--------|
+| E001 | Corrigir sobreposição entre inputs de data e botão **Buscar** na barra de filtros de `/admin/pedidos-fabricantes`, organizando em 2 linhas responsivas com labels e `min-w-0` | T013 | - | `src/components/admin/supplier-orders/AdminSupplierOrdersClient.tsx` | 🟢 | `[X]` |
+
 ## Histórico de alterações
 
 | Data | Alteração | Autor |
 |------|-----------|-------|
 | 2026-12-22 | Versão inicial gerada por `/reversa-to-do` | reversa |
 | 2026-12-22 | Execução completa por `/reversa-coding` (`14/14`) | reversa |
+| 2026-12-22 | Emenda `E001`: ajuste de layout da barra de filtros em `/admin/pedidos-fabricantes` | reversa |

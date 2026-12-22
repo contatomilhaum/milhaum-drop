@@ -278,7 +278,7 @@ export function AdminDropshippingProductModal({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
-              Fornecedor *
+              Fornecedor (vínculo PIX) *
             </label>
             <input
               list="dropshipping-suppliers-list"
@@ -286,6 +286,7 @@ export function AdminDropshippingProductModal({
               maxLength={150}
               value={supplierName}
               onChange={(e) => setSupplierName(e.target.value)}
+              placeholder="Selecione ou digite o fornecedor cadastrado"
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <datalist id="dropshipping-suppliers-list">
@@ -296,20 +297,15 @@ export function AdminDropshippingProductModal({
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
-              Marca (vínculo PIX)
+              Marca
             </label>
             <input
-              list="dropshipping-brands-list"
               maxLength={120}
               value={brand}
               onChange={(e) => setBrand(e.target.value)}
+              placeholder="Ex.: Nike, Tramontina..."
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
-            <datalist id="dropshipping-brands-list">
-              {suppliers.map((s) => (
-                <option key={s.id} value={s.brandName} />
-              ))}
-            </datalist>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">

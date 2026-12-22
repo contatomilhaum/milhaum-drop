@@ -62,9 +62,17 @@
 
 - Nenhuma migração SQL necessária; todas as 20 ações foram concluídas dentro de `allowedPaths`.
 
+## Emendas
+
+| ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
+|----|-----------|--------------|-------------|--------------|-------------|--------|
+| E001 | Mover vínculo da chave PIX do campo **Marca** para **Fornecedor** no modal `AdminDropshippingProductModal.tsx` e priorizar `supplierName` em `SupplierOrderService.resolvePixData` (com fallback para `brand`) | T017 | - | `src/components/admin/dropshipping/AdminDropshippingProductModal.tsx`, `src/modules/sales/supplier-order.service.ts` | 🟢 | `[X]` |
+| E002 | Substituir campo **Cidade do recebedor** por **Endereço logístico** (`logistic_address VARCHAR(300)`, migração `0013`) na aba **Cadastrar fornecedor**, preservando `merchant_city` como fallback `"BRASIL"` para compatibilidade com EMVCo PIX | T018 | - | `prisma/schema.prisma`, `prisma/migrations/0013_supplier_logistic_address/migration.sql`, `src/modules/admin/*`, `src/components/admin/dropshipping/AdminSuppliersTab.tsx` | 🟢 | `[X]` |
+
 ## Histórico de alterações
 
 | Data | Alteração | Autor |
 |------|-----------|-------|
 | 2026-12-22 | Versão inicial gerada por `/reversa-to-do` | reversa |
 | 2026-12-22 | Execução completa por `/reversa-coding` (`20/20`) | reversa |
+| 2026-12-22 | Emenda `E001`: vínculo PIX movido de Marca para Fornecedor | reversa |
