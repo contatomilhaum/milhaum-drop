@@ -3,6 +3,7 @@ import { getPrisma } from "@/lib/db/prisma";
 import type { ManagementItemSource } from "@/modules/management/types";
 import type { MarketplaceChannel } from "@/modules/marketplaces/types";
 import { computeOrderFinancials } from "./calculations";
+import { normalizeBrandKey, type BrandPixSeedEntry } from "./pix";
 import type {
   CatalogProductForAbcZero,
   CreateSalesOrderInput,
@@ -17,6 +18,7 @@ import type {
   SalesOrdersFilterParams,
   SalesRepository,
   SalesTaxSettingsDto,
+  SupplierBrandPixKeyRecord,
   SupplierOrderRecord,
   SupplierOrderStatus,
   SupplierRecipientSummary,
@@ -51,9 +53,16 @@ function mapSupplierOrder(row: {
   supplierProductId: string;
   supplierVariantId: string | null;
   supplierName: string;
+  brand: string | null;
   variantSku: string;
   quantity: number;
   unitCostSnapshot: Prisma.Decimal;
+  pixKey: string | null;
+  pixPayload: string | null;
+  pixAmount: Prisma.Decimal | null;
+  shippingLabelUrl: string | null;
+  paymentReceiptUrls: string[];
+  sendViaWhatsapp: boolean;
   recipientSummary: Prisma.JsonValue;
   copyableSummary: string;
   status: string;
@@ -67,9 +76,16 @@ function mapSupplierOrder(row: {
     supplierProductId: row.supplierProductId,
     supplierVariantId: row.supplierVariantId,
     supplierName: row.supplierName,
+    brand: row.brand,
     variantSku: row.variantSku,
     quantity: row.quantity,
     unitCostSnapshot: Number(row.unitCostSnapshot),
+    pixKey: row.pixKey,
+    pixPayload: row.pixPayload,
+    pixAmount: row.pixAmount !== null ? Number(row.pixAmount) : null,
+    shippingLabelUrl: row.shippingLabelUrl,
+    paymentReceiptUrls: row.paymentReceiptUrls ?? [],
+    sendViaWhatsapp: row.sendViaWhatsapp,
     recipientSummary: parseRecipientSummary(row.recipientSummary),
     copyableSummary: row.copyableSummary,
     status: row.status as SupplierOrderStatus,
@@ -808,6 +824,7 @@ export class PrismaSalesRepository implements SalesRepository {
                 ? Number(prod.extraCost)
                 : 0;
           return {
+            id: item.id,
             sourceType: "OWN",
             internalProductId: item.internalProductId,
             productVariantId: item.productVariantId,
@@ -833,6 +850,7 @@ export class PrismaSalesRepository implements SalesRepository {
             ? Number(supProd.baseCostPrice)
             : 0;
         return {
+          id: item.id,
           sourceType: "DROPSHIPPING",
           internalProductId: null,
           productVariantId: null,
@@ -906,6 +924,8 @@ export class PrismaSalesRepository implements SalesRepository {
       productVariantId: null,
       supplierProductId: sup.id,
       supplierVariantId: supVar?.id ?? null,
+      supplierName: sup.supplierName,
+      brand: sup.brand,
       sku: supVar?.variantSku ?? sup.supplierSku,
       title: supVar ? `${sup.title} (${supVar.variantName})` : sup.title,
       imageUrl: sup.mainImageUrl ?? sup.imageUrls[0] ?? null,
@@ -942,15 +962,32 @@ export class PrismaSalesRepository implements SalesRepository {
     return row ? mapSupplierOrder(row) : null;
   }
 
+  async findSupplierOrderById(
+    supplierOrderId: string,
+    userId: string
+  ): Promise<SupplierOrderRecord | null> {
+    const row = await this.prisma.supplierOrder.findFirst({
+      where: { id: supplierOrderId, userId },
+    });
+    return row ? mapSupplierOrder(row) : null;
+  }
+
   async createSupplierOrder(params: {
     userId: string;
     salesOrderItemId: string;
     supplierProductId: string;
     supplierVariantId: string | null;
     supplierName: string;
+    brand: string | null;
     variantSku: string;
     quantity: number;
     unitCostSnapshot: number;
+    pixKey: string | null;
+    pixPayload: string | null;
+    pixAmount: number | null;
+    shippingLabelUrl: string | null;
+    paymentReceiptUrls: string[];
+    sendViaWhatsapp: boolean;
     recipientSummary: SupplierRecipientSummary;
     copyableSummary: string;
   }): Promise<SupplierOrderRecord> {
@@ -961,9 +998,19 @@ export class PrismaSalesRepository implements SalesRepository {
         supplierProductId: params.supplierProductId,
         supplierVariantId: params.supplierVariantId,
         supplierName: params.supplierName,
+        brand: params.brand,
         variantSku: params.variantSku,
         quantity: params.quantity,
         unitCostSnapshot: new Prisma.Decimal(params.unitCostSnapshot.toFixed(2)),
+        pixKey: params.pixKey,
+        pixPayload: params.pixPayload,
+        pixAmount:
+          params.pixAmount !== null
+            ? new Prisma.Decimal(params.pixAmount.toFixed(2))
+            : null,
+        shippingLabelUrl: params.shippingLabelUrl,
+        paymentReceiptUrls: params.paymentReceiptUrls,
+        sendViaWhatsapp: params.sendViaWhatsapp,
         recipientSummary:
           params.recipientSummary as unknown as Prisma.InputJsonValue,
         copyableSummary: params.copyableSummary,
@@ -971,6 +1018,72 @@ export class PrismaSalesRepository implements SalesRepository {
       },
     });
     return mapSupplierOrder(created);
+  }
+
+  async updateSupplierOrderDocuments(params: {
+    supplierOrderId: string;
+    userId: string;
+    shippingLabelUrl?: string | null;
+    paymentReceiptUrls?: string[];
+    sendViaWhatsapp?: boolean;
+  }): Promise<SupplierOrderRecord | null> {
+    const existing = await this.prisma.supplierOrder.findFirst({
+      where: { id: params.supplierOrderId, userId: params.userId },
+    });
+    if (!existing) return null;
+
+    const updated = await this.prisma.supplierOrder.update({
+      where: { id: existing.id },
+      data: {
+        ...(params.shippingLabelUrl !== undefined
+          ? { shippingLabelUrl: params.shippingLabelUrl }
+          : {}),
+        ...(params.paymentReceiptUrls !== undefined
+          ? { paymentReceiptUrls: params.paymentReceiptUrls }
+          : {}),
+        ...(params.sendViaWhatsapp !== undefined
+          ? { sendViaWhatsapp: params.sendViaWhatsapp }
+          : {}),
+      },
+    });
+    return mapSupplierOrder(updated);
+  }
+
+  async findBrandPixKeyByBrand(
+    brand: string | null | undefined
+  ): Promise<SupplierBrandPixKeyRecord | null> {
+    const key = normalizeBrandKey(brand);
+    if (!key) return null;
+    const row = await this.prisma.supplierBrandPixKey.findFirst({
+      where: { brandKey: key, active: true },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      brandKey: row.brandKey,
+      brandName: row.brandName,
+      pixKey: row.pixKey,
+      merchantName: row.merchantName,
+      merchantCity: row.merchantCity,
+      active: row.active,
+    };
+  }
+
+  async ensureBrandPixKeysSeeded(entries: BrandPixSeedEntry[]): Promise<void> {
+    for (const entry of entries) {
+      await this.prisma.supplierBrandPixKey.upsert({
+        where: { brandKey: entry.brandKey },
+        create: {
+          brandKey: entry.brandKey,
+          brandName: entry.brandName,
+          pixKey: entry.pixKey,
+          merchantName: entry.merchantName,
+          merchantCity: entry.merchantCity,
+          active: true,
+        },
+        update: {},
+      });
+    }
   }
 
   async createAuditLog(entry: SalesAuditLogInput): Promise<void> {

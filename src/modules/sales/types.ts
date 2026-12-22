@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { assertSafeImageUrl } from "@/lib/storage/image-validation";
 import type { AccessTier } from "@/modules/auth/types";
 import type { ManagementItemSource } from "@/modules/management/types";
 import type { MarketplaceChannel } from "@/modules/marketplaces/types";
+import type { BrandPixSeedEntry } from "./pix";
 
 export type SalesOrderOrigin = "MARKETPLACE" | "MANUAL";
 export type SalesOrderStatus = "PENDING" | "PAID" | "CANCELED" | "REFUNDED";
@@ -29,14 +31,41 @@ export interface SupplierOrderRecord {
   supplierProductId: string;
   supplierVariantId: string | null;
   supplierName: string;
+  brand: string | null;
   variantSku: string;
   quantity: number;
   unitCostSnapshot: number;
+  pixKey: string | null;
+  pixPayload: string | null;
+  pixAmount: number | null;
+  shippingLabelUrl: string | null;
+  paymentReceiptUrls: string[];
+  sendViaWhatsapp: boolean;
   recipientSummary: SupplierRecipientSummary;
   copyableSummary: string;
   status: SupplierOrderStatus;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface SupplierBrandPixKeyRecord {
+  id: string;
+  brandKey: string;
+  brandName: string;
+  pixKey: string;
+  merchantName: string;
+  merchantCity: string;
+  active: boolean;
+}
+
+export interface SupplierPixPreviewDto {
+  brand: string | null;
+  pixKey: string;
+  merchantName: string;
+  merchantCity: string;
+  pixAmount: number;
+  pixPayload: string;
+  qrCodeDataUrl: string;
 }
 
 export interface OrderEventualCostRecord {
@@ -113,9 +142,16 @@ export interface PublicSupplierOrderDto {
   supplierProductId: string;
   supplierVariantId: string | null;
   supplierName: string;
+  brand: string | null;
   variantSku: string;
   quantity: number;
   unitCostSnapshot: number;
+  pixKey: string | null;
+  pixPayload: string | null;
+  pixAmount: number | null;
+  shippingLabelUrl: string | null;
+  paymentReceiptUrls: string[];
+  sendViaWhatsapp: boolean;
   recipientSummary: SupplierRecipientSummary;
   copyableSummary: string;
   status: SupplierOrderStatus;
@@ -260,6 +296,7 @@ export interface SalesListingForManualSale {
   isKit: boolean;
   deletedAt: Date | null;
   items: Array<{
+    id?: string;
     sourceType: ManagementItemSource;
     internalProductId: string | null;
     productVariantId: string | null;
@@ -281,6 +318,8 @@ export interface LinkableProductSnapshot {
   productVariantId: string | null;
   supplierProductId: string | null;
   supplierVariantId: string | null;
+  supplierName?: string | null;
+  brand?: string | null;
   sku: string | null;
   title: string;
   imageUrl: string | null;
@@ -470,18 +509,40 @@ export interface SalesRepository {
   findSupplierOrderByOrderItemId(
     salesOrderItemId: string
   ): Promise<SupplierOrderRecord | null>;
+  findSupplierOrderById(
+    supplierOrderId: string,
+    userId: string
+  ): Promise<SupplierOrderRecord | null>;
   createSupplierOrder(params: {
     userId: string;
     salesOrderItemId: string;
     supplierProductId: string;
     supplierVariantId: string | null;
     supplierName: string;
+    brand: string | null;
     variantSku: string;
     quantity: number;
     unitCostSnapshot: number;
+    pixKey: string | null;
+    pixPayload: string | null;
+    pixAmount: number | null;
+    shippingLabelUrl: string | null;
+    paymentReceiptUrls: string[];
+    sendViaWhatsapp: boolean;
     recipientSummary: SupplierRecipientSummary;
     copyableSummary: string;
   }): Promise<SupplierOrderRecord>;
+  updateSupplierOrderDocuments(params: {
+    supplierOrderId: string;
+    userId: string;
+    shippingLabelUrl?: string | null;
+    paymentReceiptUrls?: string[];
+    sendViaWhatsapp?: boolean;
+  }): Promise<SupplierOrderRecord | null>;
+  findBrandPixKeyByBrand(
+    brand: string | null | undefined
+  ): Promise<SupplierBrandPixKeyRecord | null>;
+  ensureBrandPixKeysSeeded(entries: BrandPixSeedEntry[]): Promise<void>;
   createAuditLog(entry: SalesAuditLogInput): Promise<void>;
 }
 
@@ -563,6 +624,17 @@ export const manualSaleInputSchema = z.object({
     .finite("Valor inválido.")
     .min(0, "O valor da venda não pode ser negativo.")
     .max(99999999.99, "Valor máximo excedido."),
+  quantity: z.coerce.number().int().min(1).max(10000).optional(),
+  selectedItems: z
+    .array(
+      z.object({
+        listingItemId: z.string().min(1).optional(),
+        productVariantId: z.string().nullable().optional(),
+        supplierVariantId: z.string().nullable().optional(),
+        quantity: z.coerce.number().int().min(1).max(10000),
+      })
+    )
+    .optional(),
 });
 
 export const eventualCostInputSchema = z.object({
@@ -607,37 +679,78 @@ export const linkOrderItemSchema = z.object({
   variantId: z.string().uuid("Variação inválida.").nullable().optional(),
 });
 
-export const supplierOrderCreateSchema = z.object({
-  recipientSummary: z.object({
-    recipientName: z
-      .string({ required_error: "Informe o nome do destinatário." })
-      .trim()
-      .min(2, "Informe o nome do destinatário.")
-      .max(120),
-    zipCode: z
-      .string({ required_error: "Informe o CEP." })
-      .trim()
-      .transform((v) => v.replace(/\D/g, ""))
-      .refine((v) => v.length === 8, { message: "CEP deve conter 8 dígitos." }),
-    street: z.string().trim().min(2, "Informe o logradouro.").max(200),
-    number: z.string().trim().min(1, "Informe o número.").max(30),
-    complement: z
-      .string()
-      .trim()
-      .max(100)
-      .optional()
-      .nullable()
-      .transform((v) => (v && v.length > 0 ? v : null)),
-    neighborhood: z.string().trim().min(2, "Informe o bairro.").max(120),
-    city: z.string().trim().min(2, "Informe a cidade.").max(120),
-    state: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .refine((v) => /^[A-Z]{2}$/.test(v), {
-        message: "UF deve ter 2 letras.",
-      }),
-  }),
+const safeSupplierDocUrl = z
+  .string()
+  .trim()
+  .refine(
+    (value) => {
+      try {
+        assertSafeImageUrl(value);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "URL de documento inválida." }
+  );
+
+export const supplierOrderCreateSchema = z
+  .object({
+    sendViaWhatsapp: z.boolean().default(false),
+    shippingLabelUrl: safeSupplierDocUrl.nullable().optional().default(null),
+    paymentReceiptUrls: z
+      .array(safeSupplierDocUrl)
+      .max(5, "Máximo de 5 comprovantes.")
+      .default([]),
+    recipientSummary: z.object({
+      recipientName: z
+        .string({ required_error: "Informe o nome do destinatário." })
+        .trim()
+        .min(2, "Informe o nome do destinatário.")
+        .max(120),
+      zipCode: z
+        .string({ required_error: "Informe o CEP." })
+        .trim()
+        .transform((v) => v.replace(/\D/g, ""))
+        .refine((v) => v.length === 8, { message: "CEP deve conter 8 dígitos." }),
+      street: z.string().trim().min(2, "Informe o logradouro.").max(200),
+      number: z.string().trim().min(1, "Informe o número.").max(30),
+      complement: z
+        .string()
+        .trim()
+        .max(100)
+        .optional()
+        .nullable()
+        .transform((v) => (v && v.length > 0 ? v : null)),
+      neighborhood: z.string().trim().min(2, "Informe o bairro.").max(120),
+      city: z.string().trim().min(2, "Informe a cidade.").max(120),
+      state: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .refine((v) => /^[A-Z]{2}$/.test(v), {
+          message: "UF deve ter 2 letras.",
+        }),
+    }),
+  })
+  .superRefine((val, ctx) => {
+    if (!val.sendViaWhatsapp && val.paymentReceiptUrls.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["paymentReceiptUrls"],
+        message:
+          "Envie pelo menos um comprovante de pagamento ou marque 'Desejo enviar documentos pelo WhatsApp'.",
+      });
+    }
+  });
+
+export const supplierOrderDocumentsUpdateSchema = z.object({
+  shippingLabelUrl: safeSupplierDocUrl.nullable().optional(),
+  paymentReceiptUrls: z
+    .array(safeSupplierDocUrl)
+    .max(5, "Máximo de 5 comprovantes.")
+    .optional(),
+  sendViaWhatsapp: z.boolean().optional(),
 });
 
 export const syncOrdersRequestSchema = z

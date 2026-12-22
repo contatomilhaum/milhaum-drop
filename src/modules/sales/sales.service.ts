@@ -119,9 +119,16 @@ export class SalesService {
               supplierProductId: item.supplierOrder.supplierProductId,
               supplierVariantId: item.supplierOrder.supplierVariantId,
               supplierName: item.supplierOrder.supplierName,
+              brand: item.supplierOrder.brand,
               variantSku: item.supplierOrder.variantSku,
               quantity: item.supplierOrder.quantity,
               unitCostSnapshot: item.supplierOrder.unitCostSnapshot,
+              pixKey: item.supplierOrder.pixKey,
+              pixPayload: item.supplierOrder.pixPayload,
+              pixAmount: item.supplierOrder.pixAmount,
+              shippingLabelUrl: item.supplierOrder.shippingLabelUrl,
+              paymentReceiptUrls: item.supplierOrder.paymentReceiptUrls,
+              sendViaWhatsapp: item.supplierOrder.sendViaWhatsapp,
               recipientSummary: item.supplierOrder.recipientSummary,
               copyableSummary: item.supplierOrder.copyableSummary,
               status: item.supplierOrder.status,
@@ -215,6 +222,68 @@ export class SalesService {
       });
     }
 
+    const isMultiVariantNonKit = !listing.isKit && listing.items.length > 1;
+    let soldEntries: Array<{
+      item: (typeof listing.items)[number];
+      quantity: number;
+    }> = [];
+
+    if (isMultiVariantNonKit) {
+      if (!parsed.selectedItems || parsed.selectedItems.length === 0) {
+        throw new AppError({
+          status: 400,
+          code: "VARIATION_SELECTION_REQUIRED",
+          message:
+            "Selecione pelo menos uma variação vendida e informe a quantidade.",
+        });
+      }
+
+      for (const sel of parsed.selectedItems) {
+        const match = listing.items.find((li) => {
+          if (sel.listingItemId && li.id) {
+            return li.id === sel.listingItemId;
+          }
+          if (sel.productVariantId) {
+            return li.productVariantId === sel.productVariantId;
+          }
+          if (sel.supplierVariantId) {
+            return li.supplierVariantId === sel.supplierVariantId;
+          }
+          return false;
+        });
+
+        if (!match) {
+          throw new AppError({
+            status: 400,
+            code: "VALIDATION_ERROR",
+            message: "Variação selecionada não pertence a este anúncio.",
+          });
+        }
+
+        soldEntries.push({
+          item: match,
+          quantity: Math.max(1, sel.quantity),
+        });
+      }
+    } else if (listing.isKit) {
+      const kitQty = Math.max(
+        1,
+        parsed.quantity ?? parsed.selectedItems?.[0]?.quantity ?? 1
+      );
+      soldEntries = listing.items.map((item) => ({
+        item,
+        quantity: Math.max(1, item.quantity) * kitQty,
+      }));
+    } else {
+      const singleQty = Math.max(
+        1,
+        parsed.quantity ??
+          parsed.selectedItems?.[0]?.quantity ??
+          listing.items[0].quantity
+      );
+      soldEntries = [{ item: listing.items[0], quantity: singleQty }];
+    }
+
     const grossCents = toCents(parsed.grossSaleAmount);
     const grossTotal = fromCents(grossCents);
     const taxRatePct = await this.repo.resolveEffectiveTaxRate({
@@ -222,13 +291,13 @@ export class SalesService {
       connectionId: null,
     });
 
-    const weights = listing.items.map((item) => {
+    const weights = soldEntries.map(({ item, quantity }) => {
       if (item.salePrice !== null && item.salePrice > 0) {
-        return toCents(item.salePrice) * Math.max(1, item.quantity);
+        return toCents(item.salePrice) * quantity;
       }
       const fallbackCost = Math.max(
         1,
-        toCents(item.unitCost + item.extraCost) * Math.max(1, item.quantity)
+        toCents(item.unitCost + item.extraCost) * quantity
       );
       return fallbackCost;
     });
@@ -238,13 +307,12 @@ export class SalesService {
       weights
     );
 
-    const calcItems = listing.items.map((item, idx) => {
+    const calcItems = soldEntries.map(({ item, quantity }, idx) => {
       const totalCents = allocatedItemTotalsCents[idx] ?? 0;
-      const qty = Math.max(1, item.quantity);
       return {
         totalPrice: fromCents(totalCents),
-        quantity: qty,
-        unitPrice: fromCents(Math.round(totalCents / qty)),
+        quantity,
+        unitPrice: fromCents(Math.round(totalCents / quantity)),
         unitCostSnapshot: roundMoney(item.unitCost),
         extraCostSnapshot: roundMoney(item.extraCost),
       };
@@ -284,7 +352,7 @@ export class SalesService {
       netProfit: financials.netProfit,
       marginPct: financials.marginPct,
       isEstimated: false,
-      items: listing.items.map((item, idx) => ({
+      items: soldEntries.map(({ item }, idx) => ({
         sourceType: item.sourceType,
         internalProductId: item.internalProductId,
         productVariantId: item.productVariantId,

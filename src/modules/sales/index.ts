@@ -28,4 +28,5 @@ export function createSalesModule() {
 }
 
 export * from "./calculations";
+export * from "./pix";
 export * from "./types";

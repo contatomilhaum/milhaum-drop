@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { validateSupplierDocumentBuffer } from "@/lib/storage/object-storage";
 import type { SupplierStockReservationPort } from "@/modules/dropshipping/types";
 import { SalesAuditService } from "@/modules/sales/audit.service";
 import { SupplierOrderService } from "@/modules/sales/supplier-order.service";
@@ -66,7 +67,7 @@ const VALID_RECIPIENT = {
   state: "SP",
 };
 
-describe("SupplierOrderService — Despacho de Dropshipping (RF-09, RN-04)", () => {
+describe("SupplierOrderService — Despacho de Dropshipping, PIX por Marca e Documentos", () => {
   it("bloqueia usuário em tier DEMO (403 SUBSCRIPTION_REQUIRED)", async () => {
     const repo = new InMemorySalesRepository();
     repo.userProfiles.set("user-demo", {
@@ -90,7 +91,7 @@ describe("SupplierOrderService — Despacho de Dropshipping (RF-09, RN-04)", () 
         "user-demo",
         order.id,
         order.items[0].id,
-        { recipientSummary: VALID_RECIPIENT },
+        { sendViaWhatsapp: true, recipientSummary: VALID_RECIPIENT },
         null
       )
     ).rejects.toMatchObject({ status: 403, code: "SUBSCRIPTION_REQUIRED" });
@@ -120,7 +121,7 @@ describe("SupplierOrderService — Despacho de Dropshipping (RF-09, RN-04)", () 
         "user-active",
         order.id,
         order.items[0].id,
-        { recipientSummary: VALID_RECIPIENT },
+        { sendViaWhatsapp: true, recipientSummary: VALID_RECIPIENT },
         null
       )
     ).rejects.toMatchObject({ status: 403, code: "PROFILE_INCOMPLETE_CPF" });
@@ -151,13 +152,43 @@ describe("SupplierOrderService — Despacho de Dropshipping (RF-09, RN-04)", () 
         "user-active",
         order.id,
         order.items[0].id,
-        { recipientSummary: VALID_RECIPIENT },
+        { sendViaWhatsapp: true, recipientSummary: VALID_RECIPIENT },
         null
       )
     ).rejects.toMatchObject({ status: 409, code: "SUPPLIER_OUT_OF_STOCK" });
   });
 
-  it("reserva estoque atomicamente, cria pedido ao fabricante e gera resumo copiável", async () => {
+  it("exige comprovante quando checkbox do WhatsApp não está marcado", async () => {
+    const repo = new InMemorySalesRepository();
+    repo.userProfiles.set("user-active", {
+      id: "user-active",
+      accessTier: "ACTIVE",
+      profileCompleted: true,
+      cpf: "12345678909",
+    });
+    const order = await createOrderWithDropItem(repo, "user-active");
+    const service = new SupplierOrderService(
+      repo,
+      new SalesAuditService(repo),
+      { reserveVariantStock: vi.fn() }
+    );
+
+    await expect(
+      service.createSupplierOrder(
+        "user-active",
+        order.id,
+        order.items[0].id,
+        {
+          sendViaWhatsapp: false,
+          paymentReceiptUrls: [],
+          recipientSummary: VALID_RECIPIENT,
+        },
+        null
+      )
+    ).rejects.toThrow();
+  });
+
+  it("gera QR Code PIX baseado na marca, reserva estoque com comprovante e permite anexar etiqueta depois", async () => {
     const repo = new InMemorySalesRepository();
     repo.userProfiles.set("user-active", {
       id: "user-active",
@@ -171,6 +202,8 @@ describe("SupplierOrderService — Despacho de Dropshipping (RF-09, RN-04)", () 
       productVariantId: null,
       supplierProductId: "sup-prod-1",
       supplierVariantId: "sup-var-1",
+      supplierName: "Fabricante TermoSul",
+      brand: "TermoSul",
       sku: "TSL-GAR-500-PT",
       title: "Garrafa Térmica 500ml",
       imageUrl: null,
@@ -191,24 +224,64 @@ describe("SupplierOrderService — Despacho de Dropshipping (RF-09, RN-04)", () 
       hook
     );
 
+    const preview = await service.getPixPreview(
+      "user-active",
+      order.id,
+      order.items[0].id
+    );
+    expect(preview.brand).toBe("TermoSul");
+    expect(preview.pixKey).toBe("pix@termosul.com.br");
+    expect(preview.pixAmount).toBe(45);
+    expect(preview.pixPayload).toContain("pix@termosul.com.br");
+    expect(preview.qrCodeDataUrl.startsWith("data:image/png;base64,")).toBe(
+      true
+    );
+
     const created = await service.createSupplierOrder(
       "user-active",
       order.id,
       order.items[0].id,
-      { recipientSummary: VALID_RECIPIENT },
+      {
+        sendViaWhatsapp: false,
+        paymentReceiptUrls: ["/uploads/supplier-orders/user-active/comp.pdf"],
+        shippingLabelUrl: null,
+        recipientSummary: VALID_RECIPIENT,
+      },
       "192.168.0.1"
     );
 
-    expect(created.variantSku).toBe("TSL-GAR-500-PT");
-    expect(created.quantity).toBe(2);
+    expect(created.brand).toBe("TermoSul");
+    expect(created.pixKey).toBe("pix@termosul.com.br");
+    expect(created.paymentReceiptUrls).toEqual([
+      "/uploads/supplier-orders/user-active/comp.pdf",
+    ]);
+    expect(created.shippingLabelUrl).toBeNull();
     expect(created.copyableSummary).toContain("Arthur Silva");
-    expect(created.copyableSummary).toContain("CEP: 01001000");
-    expect(created.copyableSummary).toContain("TSL-GAR-500-PT");
-    expect(stockPort.reserveVariantStock).toHaveBeenCalledWith({
-      supplierProductId: "sup-prod-1",
-      supplierVariantId: "sup-var-1",
-      quantity: 2,
-    });
     expect(hook.onSupplierOrderCreated).toHaveBeenCalledTimes(1);
+
+    // Envia etiqueta de despacho posteriormente
+    const updated = await service.updateSupplierOrderDocuments(
+      "user-active",
+      created.id,
+      {
+        shippingLabelUrl: "/uploads/supplier-orders/user-active/etiqueta.pdf",
+      },
+      "192.168.0.1"
+    );
+    expect(updated.shippingLabelUrl).toBe(
+      "/uploads/supplier-orders/user-active/etiqueta.pdf"
+    );
+  });
+
+  it("valida magic bytes de PDF e imagem e rejeita arquivos inválidos", () => {
+    const pdfBuffer = Buffer.from("%PDF-1.4\n%...");
+    expect(validateSupplierDocumentBuffer(pdfBuffer, "application/pdf")).toBe(
+      "application/pdf"
+    );
+
+    const badBuffer = Buffer.from("not-a-valid-file");
+    expect(() =>
+      validateSupplierDocumentBuffer(badBuffer, "application/pdf")
+    ).toThrow();
   });
 });

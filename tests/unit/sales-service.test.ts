@@ -88,6 +88,100 @@ describe("SalesService — Venda Manual, Pedidos, Custos Eventuais, Imposto e Sy
     });
   });
 
+  it("seleciona apenas variação(ões) e quantidade vendida em anúncio multivariação sem somar custo de todas", async () => {
+    const { repo, service } = createTestSalesService();
+    await repo.saveTaxSettings({
+      userId: "user-1",
+      defaultTaxRatePct: 10,
+      connectionOverrides: [],
+    });
+
+    repo.listings.set("listing-multi-var", {
+      id: "listing-multi-var",
+      userId: "user-1",
+      title: "Garrafa Térmica 3 Cores",
+      status: "NOT_CONNECTED",
+      isKit: false,
+      deletedAt: null,
+      items: [
+        {
+          id: "li-1",
+          sourceType: "DROPSHIPPING",
+          internalProductId: null,
+          productVariantId: null,
+          dropshippingProductId: "sup-1",
+          supplierVariantId: "var-preto",
+          quantity: 1,
+          salePrice: 90,
+          title: "Garrafa Térmica (Preto)",
+          sku: "TSL-GAR-PRT",
+          imageUrl: null,
+          unitCost: 30,
+          extraCost: 0,
+        },
+        {
+          id: "li-2",
+          sourceType: "DROPSHIPPING",
+          internalProductId: null,
+          productVariantId: null,
+          dropshippingProductId: "sup-1",
+          supplierVariantId: "var-branco",
+          quantity: 1,
+          salePrice: 90,
+          title: "Garrafa Térmica (Branco)",
+          sku: "TSL-GAR-BRC",
+          imageUrl: null,
+          unitCost: 30,
+          extraCost: 0,
+        },
+        {
+          id: "li-3",
+          sourceType: "DROPSHIPPING",
+          internalProductId: null,
+          productVariantId: null,
+          dropshippingProductId: "sup-1",
+          supplierVariantId: "var-azul",
+          quantity: 1,
+          salePrice: 95,
+          title: "Garrafa Térmica (Azul)",
+          sku: "TSL-GAR-AZL",
+          imageUrl: null,
+          unitCost: 35,
+          extraCost: 0,
+        },
+      ],
+    });
+
+    await expect(
+      service.createManualSaleFromListing(
+        "user-1",
+        "listing-multi-var",
+        { grossSaleAmount: 200 },
+        null
+      )
+    ).rejects.toMatchObject({
+      status: 400,
+      code: "VARIATION_SELECTION_REQUIRED",
+    });
+
+    const created = await service.createManualSaleFromListing(
+      "user-1",
+      "listing-multi-var",
+      {
+        grossSaleAmount: 200,
+        selectedItems: [{ listingItemId: "li-1", quantity: 2 }],
+      },
+      null
+    );
+
+    expect(created.items).toHaveLength(1);
+    expect(created.items[0].externalSku).toBe("TSL-GAR-PRT");
+    expect(created.items[0].quantity).toBe(2);
+    expect(created.productCostTotal).toBe(60); // 2 * 30, não soma 30+30+35
+    expect(created.taxAmount).toBe(20);
+    expect(created.netProfit).toBe(120);
+  });
+
   it("adiciona e remove custo eventual recalculando lucro e margem no ato (RF-05)", async () => {
     const { repo, service } = createTestSalesService();
     const order = await repo.createOrder({

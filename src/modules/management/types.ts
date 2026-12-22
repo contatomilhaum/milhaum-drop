@@ -100,6 +100,7 @@ export interface CatalogListingItemRecord {
 }
 
 export interface CatalogListingLinkedProductSummaryDto {
+  listingItemId?: string;
   id: string;
   productVariantId: string | null;
   supplierVariantId?: string | null;

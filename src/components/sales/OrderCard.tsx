@@ -13,6 +13,7 @@ interface OrderCardProps {
   onAddEventualCost: (order: PublicSalesOrderDto) => void;
   onRemoveEventualCost: (orderId: string, costId: string) => Promise<void>;
   onOpenSupplierOrder: (order: PublicSalesOrderDto, item: PublicSalesOrderItemDto) => void;
+  onOpenSupplierDocuments: (order: PublicSalesOrderDto, item: PublicSalesOrderItemDto) => void;
   onOpenLinkProduct: (order: PublicSalesOrderDto, item: PublicSalesOrderItemDto) => void;
 }
 
@@ -56,6 +57,7 @@ export function OrderCard({
   onAddEventualCost,
   onRemoveEventualCost,
   onOpenSupplierOrder,
+  onOpenSupplierDocuments,
   onOpenLinkProduct,
 }: OrderCardProps) {
   const [expanded, setExpanded] = useState(false);
@@ -162,10 +164,37 @@ export function OrderCard({
                       item.supplierProductId ? (
                         <div className="mt-1.5">
                           {item.supplierOrder ? (
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                                 Pedido fabricante registrado
                               </span>
+                              {item.supplierOrder.sendViaWhatsapp ? (
+                                <span className="rounded bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+                                  Docs via WhatsApp
+                                </span>
+                              ) : (
+                                <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                                  {item.supplierOrder.paymentReceiptUrls.length} comprovante(s)
+                                </span>
+                              )}
+                              <span
+                                className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                                  item.supplierOrder.shippingLabelUrl
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-amber-50 text-amber-700"
+                                }`}
+                              >
+                                {item.supplierOrder.shippingLabelUrl
+                                  ? "Etiqueta anexada"
+                                  : "Etiqueta pendente"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onOpenSupplierDocuments(order, item)}
+                                className="rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-800 hover:bg-indigo-100"
+                              >
+                                Enviar etiqueta / comprovantes
+                              </button>
                               <button
                                 type="button"
                                 onClick={() =>
@@ -305,20 +334,29 @@ export function OrderCard({
             {item.sourceType === "DROPSHIPPING" && item.supplierProductId ? (
               <div className="mt-2">
                 {item.supplierOrder ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleCopySummary(
-                        item.supplierOrder!.copyableSummary,
-                        item.supplierOrder!.id
-                      )
-                    }
-                    className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800"
-                  >
-                    {copiedId === item.supplierOrder.id
-                      ? "Resumo copiado!"
-                      : "Copiar resumo fabricante"}
-                  </button>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onOpenSupplierDocuments(order, item)}
+                      className="rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-800"
+                    >
+                      Etiqueta / Comprovantes / PIX
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleCopySummary(
+                          item.supplierOrder!.copyableSummary,
+                          item.supplierOrder!.id
+                        )
+                      }
+                      className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800"
+                    >
+                      {copiedId === item.supplierOrder.id
+                        ? "Resumo copiado!"
+                        : "Copiar resumo fabricante"}
+                    </button>
+                  </div>
                 ) : (
                   <button
                     type="button"

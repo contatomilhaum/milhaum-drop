@@ -204,6 +204,7 @@ export class ListingService {
           unitCosts.push((cost + extra) * item.quantity);
 
           linkedProducts.push({
+            listingItemId: item.id,
             id: prod.id,
             productVariantId: variant?.id ?? item.productVariantId ?? null,
             supplierVariantId: null,
@@ -248,6 +249,7 @@ export class ListingService {
           unitCosts.push(cost * item.quantity);
 
           linkedProducts.push({
+            listingItemId: item.id,
             id: dropProd.id,
             productVariantId: null,
             supplierVariantId: variant?.id ?? item.supplierVariantId ?? null,

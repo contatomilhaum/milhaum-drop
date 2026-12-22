@@ -2,6 +2,7 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 export const MAX_SPREADSHEET_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export type SupportedImageMime = "image/jpeg" | "image/png" | "image/webp";
+export type SupportedDocumentMime = SupportedImageMime | "application/pdf";
 
 const PRIVATE_OR_LOCAL_IPV4_PATTERNS = [
   /^127\./,
@@ -60,10 +61,11 @@ export function assertSafeImageUrl(rawUrl: string): string {
 
   if (
     trimmed.startsWith("/uploads/products/") ||
-    trimmed.startsWith("/uploads/dropshipping/")
+    trimmed.startsWith("/uploads/dropshipping/") ||
+    trimmed.startsWith("/uploads/supplier-orders/")
   ) {
     if (trimmed.includes("..") || trimmed.includes("\\")) {
-      throw new Error("Caminho de imagem inválido.");
+      throw new Error("Caminho de arquivo inválido.");
     }
     return trimmed;
   }

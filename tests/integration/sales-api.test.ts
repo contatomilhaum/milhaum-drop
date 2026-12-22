@@ -86,12 +86,13 @@ describe("Integração Vendas: Venda Manual -> Listagem/Custos -> Curva ABC -> D
     expect(abc.totalGrossProfit).toBe(80);
     expect(abc.rows[0].curve).toBe("A");
 
-    // 7. Aciona pedido ao fabricante em /vendas
+    // 7. Aciona pedido ao fabricante em /vendas (com envio via WhatsApp liberando sem upload)
     const supplierOrder = await supplierOrderService.createSupplierOrder(
       userId,
       manualOrder.id,
       manualOrder.items[0].id,
       {
+        sendViaWhatsapp: true,
         recipientSummary: {
           recipientName: "Maria Oliveira",
           zipCode: "04538132",
@@ -105,6 +106,7 @@ describe("Integração Vendas: Venda Manual -> Listagem/Custos -> Curva ABC -> D
       null
     );
     expect(supplierOrder.status).toBe("CREATED");
+    expect(supplierOrder.sendViaWhatsapp).toBe(true);
     expect(supplierOrder.copyableSummary).toContain("Maria Oliveira");
   });
 

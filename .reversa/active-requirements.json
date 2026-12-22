@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/006-sales-abc-orders",
-  "feature-id": "006",
-  "short-name": "sales-abc-orders",
-  "started-at": "2026-12-16T16:20:00-03:00",
-  "current-stage": "requirements",
-  "stages-completed": [],
+  "feature-dir": "_reversa_forward/007-sales-manual-variants-and-supplier-pix",
+  "feature-id": "007",
+  "short-name": "sales-manual-variants-and-supplier-pix",
+  "started-at": "2026-12-16T17:27:00-03:00",
+  "current-stage": "coding",
+  "stages-completed": ["requirements", "clarify", "plan", "to-do"],
   "paused-features": []
 }

@@ -7,23 +7,30 @@ import {
   MAX_IMAGE_BYTES,
   MAX_SPREADSHEET_BYTES,
   assertSafeImageUrl,
+  type SupportedDocumentMime,
   type SupportedImageMime,
 } from "./image-validation";
 
-export { MAX_IMAGE_BYTES, MAX_SPREADSHEET_BYTES, type SupportedImageMime };
+export {
+  MAX_IMAGE_BYTES,
+  MAX_SPREADSHEET_BYTES,
+  type SupportedDocumentMime,
+  type SupportedImageMime,
+};
 
-const MIME_EXTENSION_MAP: Record<SupportedImageMime, string> = {
+const MIME_EXTENSION_MAP: Record<SupportedDocumentMime, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
+  "application/pdf": "pdf",
 };
 
-export type StorageImageFolder = "products" | "dropshipping";
+export type StorageImageFolder = "products" | "dropshipping" | "supplier-orders";
 
 export interface UploadImageInput {
   userId: string;
   fileName: string;
-  mimeType: SupportedImageMime;
+  mimeType: SupportedDocumentMime;
   buffer: Buffer;
   folder?: StorageImageFolder;
 }
@@ -32,7 +39,7 @@ export interface UploadImageResult {
   url: string;
   key: string;
   sizeBytes: number;
-  mimeType: SupportedImageMime;
+  mimeType: SupportedDocumentMime;
 }
 
 export interface ObjectStorageProvider {
@@ -153,13 +160,82 @@ export function validateProductImageBuffer(
   return detected;
 }
 
+export function detectDocumentMimeFromMagicBytes(
+  buffer: Buffer
+): SupportedDocumentMime | null {
+  if (
+    buffer.byteLength >= 5 &&
+    buffer[0] === 0x25 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x44 &&
+    buffer[3] === 0x46 &&
+    buffer[4] === 0x2d
+  ) {
+    return "application/pdf";
+  }
+  return detectImageMimeFromMagicBytes(buffer);
+}
+
+export function validateSupplierDocumentBuffer(
+  buffer: Buffer,
+  claimedMimeType?: string | null
+): SupportedDocumentMime {
+  if (buffer.byteLength === 0) {
+    throw new AppError({
+      status: 400,
+      code: "VALIDATION_ERROR",
+      field: "file",
+      message: "O arquivo do documento está vazio.",
+    });
+  }
+  if (buffer.byteLength > MAX_IMAGE_BYTES) {
+    throw new AppError({
+      status: 400,
+      code: "VALIDATION_ERROR",
+      field: "file",
+      message: "O documento deve ter no máximo 5 MB.",
+    });
+  }
+
+  const detected = detectDocumentMimeFromMagicBytes(buffer);
+  if (!detected) {
+    throw new AppError({
+      status: 400,
+      code: "VALIDATION_ERROR",
+      field: "file",
+      message:
+        "Formato de documento inválido. Envie arquivos PDF, PNG, JPG ou WebP.",
+    });
+  }
+
+  if (claimedMimeType) {
+    const normalizedClaim = claimedMimeType.split(";")[0]?.trim().toLowerCase();
+    const allowed = new Set([
+      ...ALLOWED_CLAIMED_RASTER_MIMES,
+      "application/pdf",
+    ]);
+    if (normalizedClaim && !allowed.has(normalizedClaim)) {
+      throw new AppError({
+        status: 400,
+        code: "VALIDATION_ERROR",
+        field: "file",
+        message: "O conteúdo do arquivo não corresponde a PDF ou imagem válida.",
+      });
+    }
+  }
+
+  return detected;
+}
+
 function buildSafeObjectKey(
   userId: string,
-  mimeType: SupportedImageMime,
+  mimeType: SupportedDocumentMime,
   folder: StorageImageFolder = "products"
 ): string {
   const safeFolder: StorageImageFolder =
-    folder === "dropshipping" ? "dropshipping" : "products";
+    folder === "dropshipping" || folder === "supplier-orders"
+      ? folder
+      : "products";
   const safeUser = userId.replace(/[^a-zA-Z0-9_-]/g, "") || "catalog";
   const ext = MIME_EXTENSION_MAP[mimeType];
   return `${safeFolder}/${safeUser}/${randomUUID()}.${ext}`;

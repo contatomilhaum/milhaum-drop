@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { PublicCatalogListingDto } from "@/modules/management/types";
 
 interface ManualSaleModalProps {
@@ -22,11 +22,48 @@ export function ManualSaleModal({
   onClose,
   onSuccess,
 }: ManualSaleModalProps) {
+  const isMultiVariant = !listing.isKit && listing.linkedProducts.length > 1;
+
+  const [selectedMap, setSelectedMap] = useState<
+    Record<string, { checked: boolean; quantity: number }>
+  >(() => {
+    const initial: Record<string, { checked: boolean; quantity: number }> = {};
+    listing.linkedProducts.forEach((lp, idx) => {
+      const key = lp.listingItemId ?? `${idx}`;
+      initial[key] = {
+        checked: isMultiVariant ? idx === 0 : true,
+        quantity: Math.max(1, lp.quantity),
+      };
+    });
+    return initial;
+  });
+
+  const [singleOrKitQuantity, setSingleOrKitQuantity] = useState(1);
   const [amountInput, setAmountInput] = useState(
     listing.salePrice > 0 ? listing.salePrice.toFixed(2).replace(".", ",") : ""
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const estimatedCostTotal = useMemo(() => {
+    if (isMultiVariant) {
+      let sum = 0;
+      listing.linkedProducts.forEach((lp, idx) => {
+        const key = lp.listingItemId ?? `${idx}`;
+        const state = selectedMap[key];
+        if (state?.checked) {
+          sum += (lp.costPrice + lp.extraCost) * Math.max(1, state.quantity);
+        }
+      });
+      return Math.round(sum * 100) / 100;
+    }
+
+    const base = listing.linkedProducts.reduce(
+      (acc, lp) => acc + (lp.costPrice + lp.extraCost) * Math.max(1, lp.quantity),
+      0
+    );
+    return Math.round(base * Math.max(1, singleOrKitQuantity) * 100) / 100;
+  }, [isMultiVariant, listing.linkedProducts, selectedMap, singleOrKitQuantity]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -34,10 +71,48 @@ export function ManualSaleModal({
     setErrorMessage(null);
 
     const normalized = amountInput.replace(/\s+/g, "").replace(",", ".");
-    const parsed = Number(normalized);
-    if (!Number.isFinite(parsed) || parsed < 0) {
+    const parsedAmount = Number(normalized);
+    if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
       setErrorMessage("Informe um valor válido maior ou igual a zero.");
       return;
+    }
+
+    let payload: Record<string, unknown> = {
+      grossSaleAmount: parsedAmount,
+    };
+
+    if (isMultiVariant) {
+      const selectedItems = listing.linkedProducts
+        .map((lp, idx) => {
+          const key = lp.listingItemId ?? `${idx}`;
+          const state = selectedMap[key];
+          if (!state?.checked) return null;
+          return {
+            listingItemId: lp.listingItemId,
+            productVariantId: lp.productVariantId,
+            supplierVariantId: lp.supplierVariantId ?? null,
+            quantity: Math.max(1, Math.trunc(state.quantity)),
+          };
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null);
+
+      if (selectedItems.length === 0) {
+        setErrorMessage(
+          "Selecione pelo menos uma variação vendida e informe sua quantidade."
+        );
+        return;
+      }
+
+      payload = {
+        grossSaleAmount: parsedAmount,
+        selectedItems,
+      };
+    } else {
+      const qty = Math.max(1, Math.trunc(singleOrKitQuantity));
+      payload = {
+        grossSaleAmount: parsedAmount,
+        quantity: qty,
+      };
     }
 
     setIsSubmitting(true);
@@ -47,7 +122,7 @@ export function ManualSaleModal({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ grossSaleAmount: parsed }),
+          body: JSON.stringify(payload),
         }
       );
       const body = await res.json();
@@ -59,7 +134,7 @@ export function ManualSaleModal({
       }
 
       onSuccess(
-        `Venda manual registrada para "${listing.title}" (${formatBrl(parsed)}). Consulte em Vendas.`
+        `Venda manual registrada para "${listing.title}" (${formatBrl(parsedAmount)}). Consulte em Vendas.`
       );
     } catch {
       setErrorMessage("Erro de rede ao registrar a venda manual.");
@@ -75,7 +150,7 @@ export function ManualSaleModal({
       aria-modal="true"
       aria-labelledby="manual-sale-title"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2
@@ -101,14 +176,112 @@ export function ManualSaleModal({
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-            Informe somente o{" "}
-            <strong className="text-slate-800">lucro bruto da venda</strong>{" "}
-            (valor recebido). Comissão e frete serão registrados como{" "}
-            <strong>R$ 0,00</strong> e o sistema descontará automaticamente seu
-            imposto padrão e o custo dos itens do anúncio (
-            {formatBrl(listing.totalProductCost)}).
-          </div>
+          {isMultiVariant ? (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-slate-700">
+                Selecione a(s) variação(ões) vendida(s) e a quantidade:
+              </p>
+              <div className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+                {listing.linkedProducts.map((lp, idx) => {
+                  const key = lp.listingItemId ?? `${idx}`;
+                  const state = selectedMap[key] ?? {
+                    checked: false,
+                    quantity: 1,
+                  };
+                  const label = lp.variantLabel ?? lp.title;
+                  const sku = lp.variantSku ?? lp.internalSku ?? "—";
+                  const unitCost = lp.costPrice + lp.extraCost;
+
+                  return (
+                    <div
+                      key={key}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                        state.checked
+                          ? "border-slate-900 bg-white"
+                          : "border-slate-200 bg-white/60 text-slate-500"
+                      }`}
+                    >
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={state.checked}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setSelectedMap((prev) => ({
+                              ...prev,
+                              [key]: {
+                                checked,
+                                quantity: Math.max(1, prev[key]?.quantity ?? 1),
+                              },
+                            }));
+                          }}
+                          className="h-4 w-4 rounded border-slate-300 text-slate-900"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900">
+                            {label}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            SKU: {sku} · Custo un.: {formatBrl(unitCost)}
+                          </p>
+                        </div>
+                      </label>
+
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] text-slate-500">Qtd:</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={10000}
+                          disabled={!state.checked}
+                          value={state.quantity}
+                          onChange={(e) => {
+                            const val = Math.max(
+                              1,
+                              Math.trunc(Number(e.target.value) || 1)
+                            );
+                            setSelectedMap((prev) => ({
+                              ...prev,
+                              [key]: {
+                                checked: prev[key]?.checked ?? true,
+                                quantity: val,
+                              },
+                            }));
+                          }}
+                          className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-right text-xs text-slate-900 disabled:bg-slate-100"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label
+                htmlFor="manual-sale-qty"
+                className="block text-sm font-medium text-slate-700"
+              >
+                {listing.isKit
+                  ? "Quantidade de kits vendidos"
+                  : "Quantidade vendida"}
+              </label>
+              <input
+                id="manual-sale-qty"
+                type="number"
+                min={1}
+                max={10000}
+                required
+                value={singleOrKitQuantity}
+                onChange={(e) =>
+                  setSingleOrKitQuantity(
+                    Math.max(1, Math.trunc(Number(e.target.value) || 1))
+                  )
+                }
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
+              />
+            </div>
+          )}
 
           <div>
             <label
@@ -128,6 +301,15 @@ export function ManualSaleModal({
               placeholder="Ex.: 120,00"
               className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
             />
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+            Custo dos itens selecionados:{" "}
+            <strong className="text-slate-900">
+              {formatBrl(estimatedCostTotal)}
+            </strong>
+            . Comissão e frete serão registrados como <strong>R$ 0,00</strong> e
+            o sistema aplicará sua alíquota global de imposto automaticamente.
           </div>
 
           {errorMessage ? (

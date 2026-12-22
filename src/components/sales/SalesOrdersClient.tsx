@@ -10,6 +10,7 @@ import type {
 import { EventualCostModal } from "./EventualCostModal";
 import { LinkProductModal } from "./LinkProductModal";
 import { OrderCard } from "./OrderCard";
+import { SupplierOrderDocumentsModal } from "./SupplierOrderDocumentsModal";
 import { SupplierOrderModal } from "./SupplierOrderModal";
 import { TaxSettingsModal } from "./TaxSettingsModal";
 
@@ -42,6 +43,10 @@ export function SalesOrdersClient({ initialData }: SalesOrdersClientProps) {
   const [eventualCostTarget, setEventualCostTarget] =
     useState<PublicSalesOrderDto | null>(null);
   const [supplierTarget, setSupplierTarget] = useState<{
+    order: PublicSalesOrderDto;
+    item: PublicSalesOrderItemDto;
+  } | null>(null);
+  const [supplierDocsTarget, setSupplierDocsTarget] = useState<{
     order: PublicSalesOrderDto;
     item: PublicSalesOrderItemDto;
   } | null>(null);
@@ -482,6 +487,9 @@ export function SalesOrdersClient({ initialData }: SalesOrdersClientProps) {
               onOpenSupplierOrder={(o, item) =>
                 setSupplierTarget({ order: o, item })
               }
+              onOpenSupplierDocuments={(o, item) =>
+                setSupplierDocsTarget({ order: o, item })
+              }
               onOpenLinkProduct={(o, item) => setLinkTarget({ order: o, item })}
             />
           ))}
@@ -549,6 +557,37 @@ export function SalesOrdersClient({ initialData }: SalesOrdersClientProps) {
             setFeedback({
               type: "success",
               text: "Pedido ao fabricante registrado e estoque reservado com sucesso.",
+            });
+          }}
+        />
+      ) : null}
+
+      {supplierDocsTarget && supplierDocsTarget.item.supplierOrder ? (
+        <SupplierOrderDocumentsModal
+          orderId={supplierDocsTarget.order.id}
+          item={supplierDocsTarget.item}
+          supplierOrder={supplierDocsTarget.item.supplierOrder}
+          onClose={() => setSupplierDocsTarget(null)}
+          onUpdated={(supplierOrder) => {
+            setData((prev) => ({
+              ...prev,
+              items: prev.items.map((o) =>
+                o.id === supplierDocsTarget.order.id
+                  ? {
+                      ...o,
+                      items: o.items.map((it) =>
+                        it.id === supplierDocsTarget.item.id
+                          ? { ...it, supplierOrder }
+                          : it
+                      ),
+                    }
+                  : o
+              ),
+            }));
+            setSupplierDocsTarget(null);
+            setFeedback({
+              type: "success",
+              text: "Documentos do pedido ao fabricante atualizados.",
             });
           }}
         />

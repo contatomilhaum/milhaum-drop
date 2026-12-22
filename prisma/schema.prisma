@@ -561,20 +561,27 @@ model SalesConnectionTaxOverride {
 }
 
 model SupplierOrder {
-  id                String              @id @default(uuid()) @db.Uuid
-  userId            String              @map("user_id") @db.Uuid
-  salesOrderItemId  String              @unique @map("sales_order_item_id") @db.Uuid
-  supplierProductId String              @map("supplier_product_id") @db.Uuid
-  supplierVariantId String?             @map("supplier_variant_id") @db.Uuid
-  supplierName      String              @map("supplier_name") @db.VarChar(150)
-  variantSku        String              @map("variant_sku") @db.VarChar(80)
-  quantity          Int
-  unitCostSnapshot  Decimal             @map("unit_cost_snapshot") @db.Decimal(12, 2)
-  recipientSummary  Json                @map("recipient_summary") @db.JsonB
-  copyableSummary   String              @map("copyable_summary")
-  status            SupplierOrderStatus @default(CREATED)
-  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                 String              @id @default(uuid()) @db.Uuid
+  userId             String              @map("user_id") @db.Uuid
+  salesOrderItemId   String              @unique @map("sales_order_item_id") @db.Uuid
+  supplierProductId  String              @map("supplier_product_id") @db.Uuid
+  supplierVariantId  String?             @map("supplier_variant_id") @db.Uuid
+  supplierName       String              @map("supplier_name") @db.VarChar(150)
+  brand              String?             @db.VarChar(120)
+  variantSku         String              @map("variant_sku") @db.VarChar(80)
+  quantity           Int
+  unitCostSnapshot   Decimal             @map("unit_cost_snapshot") @db.Decimal(12, 2)
+  pixKey             String?             @map("pix_key") @db.VarChar(140)
+  pixPayload         String?             @map("pix_payload")
+  pixAmount          Decimal?            @map("pix_amount") @db.Decimal(12, 2)
+  shippingLabelUrl   String?             @map("shipping_label_url")
+  paymentReceiptUrls String[]            @default([]) @map("payment_receipt_urls")
+  sendViaWhatsapp    Boolean             @default(false) @map("send_via_whatsapp")
+  recipientSummary   Json                @map("recipient_summary") @db.JsonB
+  copyableSummary    String              @map("copyable_summary")
+  status             SupplierOrderStatus @default(CREATED)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   user            User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
   salesOrderItem  SalesOrderItem            @relation(fields: [salesOrderItemId], references: [id], onDelete: Cascade)
@@ -583,6 +590,20 @@ model SupplierOrder {
 
   @@index([userId, createdAt])
   @@map("supplier_orders")
+}
+
+model SupplierBrandPixKey {
+  id           String   @id @default(uuid()) @db.Uuid
+  brandKey     String   @unique @map("brand_key") @db.VarChar(120)
+  brandName    String   @map("brand_name") @db.VarChar(120)
+  pixKey       String   @map("pix_key") @db.VarChar(140)
+  merchantName String   @map("merchant_name") @db.VarChar(60)
+  merchantCity String   @map("merchant_city") @db.VarChar(40)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("supplier_brand_pix_keys")
 }
 
 model SalesAuditLog {

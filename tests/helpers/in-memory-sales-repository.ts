@@ -2,6 +2,10 @@ import { randomUUID } from "node:crypto";
 import type { ManagementItemSource } from "@/modules/management/types";
 import type { MarketplaceChannel } from "@/modules/marketplaces/types";
 import { computeOrderFinancials } from "@/modules/sales/calculations";
+import {
+  normalizeBrandKey,
+  type BrandPixSeedEntry,
+} from "@/modules/sales/pix";
 import type {
   CatalogProductForAbcZero,
   CreateSalesOrderInput,
@@ -13,6 +17,7 @@ import type {
   SalesOrdersFilterParams,
   SalesRepository,
   SalesTaxSettingsDto,
+  SupplierBrandPixKeyRecord,
   SupplierOrderRecord,
   SupplierRecipientSummary,
   UserGuardProfile,
@@ -34,6 +39,7 @@ export class InMemorySalesRepository implements SalesRepository {
   readonly catalogProductsForAbc = new Map<string, CatalogProductForAbcZero[]>();
   readonly userProfiles = new Map<string, UserGuardProfile>();
   readonly supplierOrders = new Map<string, SupplierOrderRecord>();
+  readonly brandPixKeys = new Map<string, SupplierBrandPixKeyRecord>();
   readonly auditLogs: Array<
     SalesAuditLogInput & { id: string; createdAt: Date }
   > = [];
@@ -455,15 +461,31 @@ export class InMemorySalesRepository implements SalesRepository {
     return null;
   }
 
+  async findSupplierOrderById(
+    supplierOrderId: string,
+    userId: string
+  ): Promise<SupplierOrderRecord | null> {
+    const so = this.supplierOrders.get(supplierOrderId);
+    if (!so || so.userId !== userId) return null;
+    return so;
+  }
+
   async createSupplierOrder(params: {
     userId: string;
     salesOrderItemId: string;
     supplierProductId: string;
     supplierVariantId: string | null;
     supplierName: string;
+    brand: string | null;
     variantSku: string;
     quantity: number;
     unitCostSnapshot: number;
+    pixKey: string | null;
+    pixPayload: string | null;
+    pixAmount: number | null;
+    shippingLabelUrl: string | null;
+    paymentReceiptUrls: string[];
+    sendViaWhatsapp: boolean;
     recipientSummary: SupplierRecipientSummary;
     copyableSummary: string;
   }): Promise<SupplierOrderRecord> {
@@ -475,9 +497,16 @@ export class InMemorySalesRepository implements SalesRepository {
       supplierProductId: params.supplierProductId,
       supplierVariantId: params.supplierVariantId,
       supplierName: params.supplierName,
+      brand: params.brand,
       variantSku: params.variantSku,
       quantity: params.quantity,
       unitCostSnapshot: params.unitCostSnapshot,
+      pixKey: params.pixKey,
+      pixPayload: params.pixPayload,
+      pixAmount: params.pixAmount,
+      shippingLabelUrl: params.shippingLabelUrl,
+      paymentReceiptUrls: params.paymentReceiptUrls,
+      sendViaWhatsapp: params.sendViaWhatsapp,
       recipientSummary: params.recipientSummary,
       copyableSummary: params.copyableSummary,
       status: "CREATED",
@@ -492,6 +521,53 @@ export class InMemorySalesRepository implements SalesRepository {
       }
     }
     return record;
+  }
+
+  async updateSupplierOrderDocuments(params: {
+    supplierOrderId: string;
+    userId: string;
+    shippingLabelUrl?: string | null;
+    paymentReceiptUrls?: string[];
+    sendViaWhatsapp?: boolean;
+  }): Promise<SupplierOrderRecord | null> {
+    const existing = this.supplierOrders.get(params.supplierOrderId);
+    if (!existing || existing.userId !== params.userId) return null;
+    if (params.shippingLabelUrl !== undefined) {
+      existing.shippingLabelUrl = params.shippingLabelUrl;
+    }
+    if (params.paymentReceiptUrls !== undefined) {
+      existing.paymentReceiptUrls = params.paymentReceiptUrls;
+    }
+    if (params.sendViaWhatsapp !== undefined) {
+      existing.sendViaWhatsapp = params.sendViaWhatsapp;
+    }
+    existing.updatedAt = new Date();
+    return existing;
+  }
+
+  async findBrandPixKeyByBrand(
+    brand: string | null | undefined
+  ): Promise<SupplierBrandPixKeyRecord | null> {
+    const key = normalizeBrandKey(brand);
+    if (!key) return null;
+    const found = this.brandPixKeys.get(key);
+    return found && found.active ? found : null;
+  }
+
+  async ensureBrandPixKeysSeeded(entries: BrandPixSeedEntry[]): Promise<void> {
+    for (const entry of entries) {
+      if (!this.brandPixKeys.has(entry.brandKey)) {
+        this.brandPixKeys.set(entry.brandKey, {
+          id: randomUUID(),
+          brandKey: entry.brandKey,
+          brandName: entry.brandName,
+          pixKey: entry.pixKey,
+          merchantName: entry.merchantName,
+          merchantCity: entry.merchantCity,
+          active: true,
+        });
+      }
+    }
   }
 
   async createAuditLog(entry: SalesAuditLogInput): Promise<void> {

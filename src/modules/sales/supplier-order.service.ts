@@ -5,10 +5,20 @@ import type {
   SupplierStockReservationPort,
 } from "@/modules/dropshipping/types";
 import { SalesAuditService } from "./audit.service";
+import { roundMoney } from "./calculations";
+import {
+  DEFAULT_FALLBACK_BRAND_PIX,
+  INITIAL_BRAND_PIX_KEYS,
+  buildPixEmvPayload,
+  generatePixQrCodeDataUrl,
+} from "./pix";
 import {
   supplierOrderCreateSchema,
+  supplierOrderDocumentsUpdateSchema,
   type PublicSupplierOrderDto,
   type SalesRepository,
+  type SupplierOrderRecord,
+  type SupplierPixPreviewDto,
   type SupplierRecipientSummary,
 } from "./types";
 
@@ -29,6 +39,7 @@ export const SUPPLIER_ORDER_GUARD_REQUIREMENT: SupplierOrderGuardRequirement = {
 function buildCopyableSupplierSummary(params: {
   orderExternalId: string;
   supplierName: string;
+  brand: string | null;
   title: string;
   variantSku: string;
   quantity: number;
@@ -40,13 +51,39 @@ function buildCopyableSupplierSummary(params: {
     : "";
   return [
     `Pedido: ${params.orderExternalId}`,
-    `Fornecedor: ${params.supplierName}`,
+    `Fornecedor: ${params.supplierName}${params.brand ? ` (${params.brand})` : ""}`,
     `Produto: ${params.title}`,
     `SKU: ${params.variantSku} | Qtd: ${params.quantity}`,
     `Destinatário: ${recipient.recipientName}`,
     `Endereço: ${recipient.street}, ${recipient.number}${complementPart} - ${recipient.neighborhood}`,
     `Cidade/UF: ${recipient.city}/${recipient.state} | CEP: ${recipient.zipCode}`,
   ].join("\n");
+}
+
+function toPublicSupplierOrderDto(
+  record: SupplierOrderRecord
+): PublicSupplierOrderDto {
+  return {
+    id: record.id,
+    salesOrderItemId: record.salesOrderItemId,
+    supplierProductId: record.supplierProductId,
+    supplierVariantId: record.supplierVariantId,
+    supplierName: record.supplierName,
+    brand: record.brand,
+    variantSku: record.variantSku,
+    quantity: record.quantity,
+    unitCostSnapshot: record.unitCostSnapshot,
+    pixKey: record.pixKey,
+    pixPayload: record.pixPayload,
+    pixAmount: record.pixAmount,
+    shippingLabelUrl: record.shippingLabelUrl,
+    paymentReceiptUrls: record.paymentReceiptUrls,
+    sendViaWhatsapp: record.sendViaWhatsapp,
+    recipientSummary: record.recipientSummary,
+    copyableSummary: record.copyableSummary,
+    status: record.status,
+    createdAt: record.createdAt.toISOString(),
+  };
 }
 
 export class SupplierOrderService {
@@ -58,6 +95,113 @@ export class SupplierOrderService {
     private readonly stockPort: SupplierStockReservationPort,
     private readonly dispatchHook: SupplierOrderDispatchHook = new NoopSupplierOrderDispatchHook()
   ) {}
+
+  private async resolvePixData(params: {
+    brand: string | null;
+    amount: number;
+    txid: string;
+  }): Promise<{
+    pixKey: string;
+    merchantName: string;
+    merchantCity: string;
+    pixAmount: number;
+    pixPayload: string;
+  }> {
+    await this.repo.ensureBrandPixKeysSeeded(INITIAL_BRAND_PIX_KEYS);
+    const brandEntry = await this.repo.findBrandPixKeyByBrand(params.brand);
+    const resolved = brandEntry ?? DEFAULT_FALLBACK_BRAND_PIX;
+    const pixAmount = roundMoney(Math.max(0, params.amount));
+    const pixPayload = buildPixEmvPayload({
+      pixKey: resolved.pixKey,
+      merchantName: resolved.merchantName,
+      merchantCity: resolved.merchantCity,
+      amount: pixAmount,
+      txid: params.txid,
+    });
+
+    return {
+      pixKey: resolved.pixKey,
+      merchantName: resolved.merchantName,
+      merchantCity: resolved.merchantCity,
+      pixAmount,
+      pixPayload,
+    };
+  }
+
+  async getPixPreview(
+    userId: string,
+    orderId: string,
+    itemId: string
+  ): Promise<SupplierPixPreviewDto> {
+    const order = await this.repo.findOrderById(orderId, userId);
+    if (!order) {
+      throw new AppError({
+        status: 404,
+        code: "ORDER_NOT_FOUND",
+        message: "Pedido não encontrado.",
+      });
+    }
+
+    const item = order.items.find((i) => i.id === itemId);
+    if (!item) {
+      throw new AppError({
+        status: 404,
+        code: "ORDER_ITEM_NOT_FOUND",
+        message: "Item do pedido não encontrado.",
+      });
+    }
+
+    if (item.sourceType !== "DROPSHIPPING" || !item.supplierProductId) {
+      throw new AppError({
+        status: 400,
+        code: "ITEM_NOT_DROPSHIPPING",
+        message:
+          "Apenas itens vinculados ao catálogo de Dropshipping geram PIX para o fabricante.",
+      });
+    }
+
+    const supplierInfo = await this.repo.findLinkableProduct({
+      userId,
+      sourceType: "DROPSHIPPING",
+      productId: item.supplierProductId,
+      variantId: item.supplierVariantId,
+    });
+
+    const brand = supplierInfo?.brand ?? item.supplierOrder?.brand ?? null;
+    const existing = item.supplierOrder;
+
+    if (existing?.pixPayload && existing.pixKey) {
+      const qrCodeDataUrl = await generatePixQrCodeDataUrl(existing.pixPayload);
+      return {
+        brand,
+        pixKey: existing.pixKey,
+        merchantName: brand ?? existing.supplierName,
+        merchantCity: "BRASIL",
+        pixAmount:
+          existing.pixAmount ??
+          roundMoney(item.unitCostSnapshot * item.quantity),
+        pixPayload: existing.pixPayload,
+        qrCodeDataUrl,
+      };
+    }
+
+    const pixData = await this.resolvePixData({
+      brand,
+      amount: item.unitCostSnapshot * item.quantity,
+      txid: item.id,
+    });
+    const qrCodeDataUrl = await generatePixQrCodeDataUrl(pixData.pixPayload);
+
+    return {
+      brand,
+      pixKey: pixData.pixKey,
+      merchantName: pixData.merchantName,
+      merchantCity: pixData.merchantCity,
+      pixAmount: pixData.pixAmount,
+      pixPayload: pixData.pixPayload,
+      qrCodeDataUrl,
+    };
+  }
 
   async createSupplierOrder(
     userId: string,
@@ -145,12 +289,21 @@ export class SupplierOrderService {
       variantId: item.supplierVariantId,
     });
 
-    const supplierName = "Fabricante Dropshipping";
+    const supplierName = supplierInfo?.supplierName ?? "Fabricante Dropshipping";
+    const brand = supplierInfo?.brand ?? null;
     const variantSku =
       item.externalSku ?? supplierInfo?.sku ?? item.supplierProductId;
+
+    const pixData = await this.resolvePixData({
+      brand,
+      amount: item.unitCostSnapshot * item.quantity,
+      txid: item.id,
+    });
+
     const copyableSummary = buildCopyableSupplierSummary({
       orderExternalId: order.externalOrderId,
       supplierName,
+      brand,
       title: item.title,
       variantSku,
       quantity: item.quantity,
@@ -163,9 +316,16 @@ export class SupplierOrderService {
       supplierProductId: item.supplierProductId,
       supplierVariantId: item.supplierVariantId,
       supplierName,
+      brand,
       variantSku,
       quantity: item.quantity,
       unitCostSnapshot: item.unitCostSnapshot,
+      pixKey: pixData.pixKey,
+      pixPayload: pixData.pixPayload,
+      pixAmount: pixData.pixAmount,
+      shippingLabelUrl: parsed.shippingLabelUrl ?? null,
+      paymentReceiptUrls: parsed.paymentReceiptUrls,
+      sendViaWhatsapp: parsed.sendViaWhatsapp,
       recipientSummary: parsed.recipientSummary,
       copyableSummary,
     });
@@ -179,8 +339,12 @@ export class SupplierOrderService {
       metadata: {
         salesOrderId: order.id,
         salesOrderItemId: item.id,
+        brand,
         variantSku,
         quantity: item.quantity,
+        sendViaWhatsapp: parsed.sendViaWhatsapp,
+        receiptsCount: parsed.paymentReceiptUrls.length,
+        hasShippingLabel: Boolean(parsed.shippingLabelUrl),
         remainingQuantity: reservation.remainingQuantity,
       },
     });
@@ -193,19 +357,45 @@ export class SupplierOrderService {
       quantity: created.quantity,
     });
 
-    return {
-      id: created.id,
-      salesOrderItemId: created.salesOrderItemId,
-      supplierProductId: created.supplierProductId,
-      supplierVariantId: created.supplierVariantId,
-      supplierName: created.supplierName,
-      variantSku: created.variantSku,
-      quantity: created.quantity,
-      unitCostSnapshot: created.unitCostSnapshot,
-      recipientSummary: created.recipientSummary,
-      copyableSummary: created.copyableSummary,
-      status: created.status,
-      createdAt: created.createdAt.toISOString(),
-    };
+    return toPublicSupplierOrderDto(created);
+  }
+
+  async updateSupplierOrderDocuments(
+    userId: string,
+    supplierOrderId: string,
+    rawInput: unknown,
+    ipAddress: string | null | undefined
+  ): Promise<PublicSupplierOrderDto> {
+    const parsed = supplierOrderDocumentsUpdateSchema.parse(rawInput);
+    const updated = await this.repo.updateSupplierOrderDocuments({
+      supplierOrderId,
+      userId,
+      shippingLabelUrl: parsed.shippingLabelUrl,
+      paymentReceiptUrls: parsed.paymentReceiptUrls,
+      sendViaWhatsapp: parsed.sendViaWhatsapp,
+    });
+
+    if (!updated) {
+      throw new AppError({
+        status: 404,
+        code: "SUPPLIER_ORDER_NOT_FOUND",
+        message: "Pedido ao fabricante não encontrado.",
+      });
+    }
+
+    await this.audit.log({
+      userId,
+      entityType: "SUPPLIER_ORDER",
+      entityId: updated.id,
+      eventType: "SUPPLIER_ORDER_DOCUMENTS_UPDATED",
+      ipAddress,
+      metadata: {
+        hasShippingLabel: Boolean(updated.shippingLabelUrl),
+        receiptsCount: updated.paymentReceiptUrls.length,
+        sendViaWhatsapp: updated.sendViaWhatsapp,
+      },
+    });
+
+    return toPublicSupplierOrderDto(updated);
   }
 }

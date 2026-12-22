@@ -1,0 +1,10 @@
+{"ts":"2026-12-16T17:26:34-03:00","action":"T001","status":"done","files":["package.json","package-lock.json"]}
+{"ts":"2026-12-16T17:29:23-03:00","action":"T002","status":"done","files":["prisma/schema.prisma","prisma/migrations/0009_supplier_order_pix_and_docs/migration.sql"]}
+{"ts":"2026-12-16T17:27:14-03:00","action":"T003","status":"done","files":["src/lib/storage/image-validation.ts","src/lib/storage/object-storage.ts"]}
+{"ts":"2026-12-16T17:31:57-03:00","action":"T004","status":"done","files":["tests/unit/sales-service.test.ts"]}
+{"ts":"2026-12-16T17:32:16-03:00","action":"T005","status":"done","files":["tests/unit/sales-supplier-order.test.ts"]}
+{"ts":"2026-12-16T17:30:22-03:00","action":"T006","status":"done","files":["src/modules/sales/pix.ts","src/modules/sales/types.ts","src/modules/sales/prisma-sales.repository.ts","src/modules/sales/supplier-order.service.ts"]}
+{"ts":"2026-12-16T17:30:22-03:00","action":"T007","status":"done","files":["src/modules/management/types.ts","src/modules/management/listing.service.ts","src/modules/sales/sales.service.ts"]}
+{"ts":"2026-12-16T17:30:30-03:00","action":"T008","status":"done","files":["src/app/api/sales/orders/[id]/items/[itemId]/supplier-pix/route.ts","src/app/api/sales/supplier-orders/upload/route.ts","src/app/api/sales/supplier-orders/[supplierOrderId]/documents/route.ts"]}
+{"ts":"2026-12-16T17:31:46-03:00","action":"T009","status":"done","files":["src/components/management/ManualSaleModal.tsx","src/components/sales/SupplierOrderModal.tsx","src/components/sales/SupplierOrderDocumentsModal.tsx","src/components/sales/OrderCard.tsx","src/components/sales/SalesOrdersClient.tsx"]}
+{"ts":"2026-12-16T17:34:25-03:00","action":"T010","status":"done","files":["tests/integration/sales-api.test.ts"]}
