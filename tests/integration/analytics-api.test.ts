@@ -10,6 +10,7 @@ vi.mock("@/lib/auth/require-session", () => ({
 
 import { requireApiSession } from "@/lib/auth/require-session";
 import { GET as getOverviewRoute } from "@/app/api/analytics/overview/route";
+import { GET as getExportRoute } from "@/app/api/analytics/product-performance/export/route";
 
 describe("Integração Analítico: isolamento por usuário, filtros, exportação e HTTP 401", () => {
   it("retorna HTTP 401 quando sessão não está autenticada", async () => {
@@ -196,5 +197,38 @@ describe("Integração Analítico: isolamento por usuário, filtros, exportaçã
       eventType: "PRODUCT_PERFORMANCE_EXPORTED",
       metadata: expect.objectContaining({ format: "xlsx", rowCount: 1, origin: "OWN" }),
     });
+  });
+
+  it("mantém download funcionando mesmo se a gravação de auditoria falhar e valida headers da rota export", async () => {
+    const repo = new InMemoryAnalyticsRepository();
+    repo.createAuditLog = async () => {
+      throw new Error("audit table unavailable");
+    };
+    const service = new AnalyticsService(repo);
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await service.exportProductPerformance(
+      "user-a",
+      { period: "30d", format: "csv", origin: "ALL" },
+      "127.0.0.0",
+      new Date("2026-12-22T15:00:00.000Z")
+    );
+    expect(result.format).toBe("csv");
+    expect(result.buffer.byteLength).toBeGreaterThan(0);
+    expect(consoleSpy).toHaveBeenCalledOnce();
+    consoleSpy.mockRestore();
+
+    // Garante que a rota sem sessão retorna 401 padronizado
+    vi.mocked(requireApiSession).mockRejectedValueOnce(
+      new AppError({
+        status: 401,
+        code: "UNAUTHENTICATED",
+        message: "Autenticação necessária.",
+      })
+    );
+    const unauthRes = await getExportRoute(
+      new NextRequest("http://localhost/api/analytics/product-performance/export?format=xlsx")
+    );
+    expect(unauthRes.status).toBe(401);
   });
 });

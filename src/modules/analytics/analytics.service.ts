@@ -215,22 +215,26 @@ export class AnalyticsService {
       rows: result.rows,
     });
 
-    await this.repo.createAuditLog({
-      userId,
-      eventType: "PRODUCT_PERFORMANCE_EXPORTED",
-      ipAnonymized,
-      metadata: {
-        format: query.format,
-        rowCount: result.rows.length,
-        period: range.key,
-        from: range.fromKey,
-        to: range.toKey,
-        channel: query.channel,
-        origin: query.origin,
-        connectionId: query.connectionId ?? null,
-        q: query.q ?? null,
-      },
-    });
+    try {
+      await this.repo.createAuditLog({
+        userId,
+        eventType: "PRODUCT_PERFORMANCE_EXPORTED",
+        ipAnonymized,
+        metadata: {
+          format: query.format,
+          rowCount: result.rows.length,
+          period: range.key,
+          from: range.fromKey,
+          to: range.toKey,
+          channel: query.channel,
+          origin: query.origin,
+          connectionId: query.connectionId ?? null,
+          q: query.q ?? null,
+        },
+      });
+    } catch (err) {
+      console.error("[analytics] falha ao gravar auditoria de exportação:", err);
+    }
 
     return {
       buffer: exported.buffer,

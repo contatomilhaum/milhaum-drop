@@ -4,10 +4,12 @@ import { anonymizeIp } from "@/lib/db/prisma";
 import { toErrorResponse } from "@/lib/http/error-response";
 import { createAnalyticsModule } from "@/modules/analytics";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: NextRequest) {
   try {
     const { user } = await requireApiSession();
-    const sp = request.nextUrl.searchParams;
+    const { searchParams: sp } = new URL(request.url);
     const ip = anonymizeIp(request.headers.get("x-forwarded-for"));
     const { analyticsService } = createAnalyticsModule();
     const exported = await analyticsService.exportProductPerformance(
@@ -27,11 +29,14 @@ export async function GET(request: NextRequest) {
       ip
     );
 
-    return new NextResponse(new Uint8Array(exported.buffer), {
+    const bytes = new Uint8Array(exported.buffer);
+    return new NextResponse(bytes, {
       status: 200,
       headers: {
         "Content-Type": exported.contentType,
         "Content-Disposition": `attachment; filename="${exported.filename}"`,
+        "Content-Length": String(bytes.byteLength),
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "no-store",
       },
     });

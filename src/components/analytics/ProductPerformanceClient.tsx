@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   AnalyticsChannelFilter,
   AnalyticsConnectionSummaryDto,
@@ -45,6 +45,7 @@ export function ProductPerformanceClient({
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState<AnalyticsExportFormat | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<{
     productKey: string;
@@ -116,13 +117,35 @@ export function ProductPerformanceClient({
     return sortDir === "desc" ? "↓" : "↑";
   }
 
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(event.target as Node)
+      ) {
+        setExportMenuOpen(false);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setExportMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [exportMenuOpen]);
+
   async function handleExport(format: AnalyticsExportFormat) {
     setExportMenuOpen(false);
     setExporting(format);
     setError(null);
     try {
       const res = await fetch(
-        `/api/analytics/product-performance/export?format=${format}&${filterQueryString}`
+        `/api/analytics/product-performance/export?format=${format}&${filterQueryString}`,
+        { credentials: "same-origin", cache: "no-store" }
       );
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as {
@@ -134,16 +157,20 @@ export function ProductPerformanceClient({
       }
       const blob = await res.blob();
       const disposition = res.headers.get("Content-Disposition") ?? "";
-      const match = disposition.match(/filename="([^"]+)"/);
+      const match = disposition.match(/filename="?([^";]+)"?/i);
       const filename = match?.[1] ?? `desempenho-produtos.${format}`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = filename;
+      a.rel = "noopener";
+      a.style.display = "none";
       document.body.appendChild(a);
       a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 1500);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Erro ao exportar planilha."
@@ -175,7 +202,7 @@ export function ProductPerformanceClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+          <div className="relative" ref={exportMenuRef}>
             <button
               type="button"
               disabled={exporting !== null}
