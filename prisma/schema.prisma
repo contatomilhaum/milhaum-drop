@@ -98,6 +98,7 @@ model User {
   salesConnectionTaxOverrides SalesConnectionTaxOverride[]
   supplierOrders              SupplierOrder[]
   salesAuditLogs              SalesAuditLog[]
+  analyticsAuditLogs          AnalyticsAuditLog[]
 
   @@map("users")
 }
@@ -482,6 +483,8 @@ model SalesOrder {
   @@index([userId, orderCreatedAt])
   @@index([userId, status, orderCreatedAt])
   @@index([userId, originType, marketplace])
+  @@index([userId, status, marketplace, orderCreatedAt])
+  @@index([userId, catalogListingId, orderCreatedAt])
   @@map("sales_orders")
 }
 
@@ -517,8 +520,10 @@ model SalesOrderItem {
   supplierOrder   SupplierOrder?
 
   @@index([salesOrderId])
+  @@index([salesOrderId, sourceType])
   @@index([internalProductId])
   @@index([supplierProductId])
+  @@index([supplierProductId, salesOrderId])
   @@map("sales_order_items")
 }
 
@@ -620,4 +625,18 @@ model SalesAuditLog {
 
   @@index([userId, createdAt])
   @@map("sales_audit_logs")
+}
+
+model AnalyticsAuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  eventType    String   @map("event_type") @db.VarChar(64)
+  ipAnonymized String?  @map("ip_anonymized") @db.VarChar(64)
+  metadata     Json?    @db.JsonB
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("analytics_audit_logs")
 }

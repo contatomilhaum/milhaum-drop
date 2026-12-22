@@ -31,7 +31,17 @@ const NAV_ENTRIES: NavEntry[] = [
     href: "/vendas",
     children: [{ href: "/vendas/curva-abc", label: "Curva ABC" }],
   },
-  { id: "analitico", label: "Analítico", href: "/analitico" },
+  {
+    id: "analitico",
+    label: "Analítico",
+    href: "/analitico",
+    children: [
+      { href: "/analitico", label: "Visão Geral" },
+      { href: "/analitico/resumo-financeiro", label: "Resumo Financeiro" },
+      { href: "/analitico/desempenho-anuncios", label: "Desempenho por Anúncio" },
+      { href: "/analitico/desempenho-produtos", label: "Desempenho por Produto" },
+    ],
+  },
   {
     id: "gerenciamento",
     label: "Gerenciamento",
@@ -72,6 +82,7 @@ export function AppShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     vendas: true,
+    analitico: true,
     gerenciamento: true,
     configuracoes: true,
   });
