@@ -20,6 +20,7 @@ export function toPublicUserDto(user: UserRecord): PublicUserDto {
     name: user.name,
     email: user.email,
     accessTier: user.accessTier,
+    role: user.role,
     profileCompleted: user.profileCompleted,
     temCpf: Boolean(user.cpf && user.cpf.length === 11),
   };

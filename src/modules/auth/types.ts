@@ -1,5 +1,7 @@
 export type AccessTier = "DEMO" | "ACTIVE";
 
+export type UserRole = "USER" | "ADMIN";
+
 export interface UserRecord {
   id: string;
   name: string;
@@ -7,6 +9,7 @@ export interface UserRecord {
   passwordHash: string | null;
   googleSub: string | null;
   accessTier: AccessTier;
+  role: UserRole;
   cpf: string | null;
   phone: string | null;
   birthDate: Date | null;
@@ -62,6 +65,7 @@ export interface PublicUserDto {
   name: string;
   email: string;
   accessTier: AccessTier;
+  role: UserRole;
   profileCompleted: boolean;
   temCpf: boolean;
 }
@@ -138,6 +142,7 @@ export interface AuthRepository {
     passwordHash?: string | null;
     googleSub?: string | null;
     accessTier?: AccessTier;
+    role?: UserRole;
   }): Promise<UserRecord>;
   linkGoogleSub(userId: string, googleSub: string): Promise<UserRecord>;
   updateUserPassword(userId: string, passwordHash: string): Promise<void>;

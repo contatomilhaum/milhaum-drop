@@ -11,6 +11,7 @@ import type {
   SessionRecord,
   UpdateProfilePersistenceInput,
   UserRecord,
+  UserRole,
 } from "./types";
 
 function mapPrismaError(err: unknown): never {
@@ -77,6 +78,7 @@ export class PrismaAuthRepository implements AuthRepository {
     passwordHash?: string | null;
     googleSub?: string | null;
     accessTier?: AccessTier;
+    role?: UserRole;
   }): Promise<UserRecord> {
     try {
       return await this.prisma.user.create({
@@ -86,6 +88,7 @@ export class PrismaAuthRepository implements AuthRepository {
           passwordHash: input.passwordHash ?? null,
           googleSub: input.googleSub ?? null,
           accessTier: input.accessTier ?? "DEMO",
+          role: input.role ?? "USER",
         },
       });
     } catch (err) {

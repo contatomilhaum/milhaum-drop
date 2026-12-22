@@ -9,7 +9,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "admin:promote": "node scripts/promote-admin.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.16.2",

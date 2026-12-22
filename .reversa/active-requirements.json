@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/008-analytics-dashboard",
-  "feature-id": "008",
-  "short-name": "analytics-dashboard",
-  "started-at": "2026-12-22T14:15:30-03:00",
-  "current-stage": "coding",
-  "stages-completed": ["requirements", "clarify", "plan", "to-do"],
+  "feature-dir": "_reversa_forward/011-admin-supplier-orders",
+  "feature-id": "011",
+  "short-name": "admin-supplier-orders",
+  "started-at": "2026-12-22T16:16:26-03:00",
+  "current-stage": "requirements",
+  "stages-completed": [],
   "paused-features": []
 }

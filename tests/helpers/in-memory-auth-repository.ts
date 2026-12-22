@@ -10,6 +10,7 @@ import type {
   SessionRecord,
   UpdateProfilePersistenceInput,
   UserRecord,
+  UserRole,
 } from "@/modules/auth/types";
 
 export class InMemoryAuthRepository implements AuthRepository {
@@ -42,6 +43,7 @@ export class InMemoryAuthRepository implements AuthRepository {
     passwordHash?: string | null;
     googleSub?: string | null;
     accessTier?: AccessTier;
+    role?: UserRole;
   }): Promise<UserRecord> {
     if (this.users.some((u) => u.email === input.email)) {
       throw new AppError({
@@ -59,6 +61,7 @@ export class InMemoryAuthRepository implements AuthRepository {
       passwordHash: input.passwordHash ?? null,
       googleSub: input.googleSub ?? null,
       accessTier: input.accessTier ?? "DEMO",
+      role: input.role ?? "USER",
       cpf: null,
       phone: null,
       birthDate: null,

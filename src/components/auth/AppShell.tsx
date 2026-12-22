@@ -20,6 +20,7 @@ interface NavEntry {
   id: string;
   label: string;
   href?: string;
+  adminOnly?: boolean;
   children?: NavChildItem[];
 }
 
@@ -59,6 +60,17 @@ const NAV_ENTRIES: NavEntry[] = [
       { href: "/configuracoes/integracoes", label: "Integrações" },
     ],
   },
+  {
+    id: "admin",
+    label: "Administrador",
+    href: "/admin",
+    adminOnly: true,
+    children: [
+      { href: "/admin/usuarios", label: "Usuários" },
+      { href: "/admin/dropshipping", label: "Produtos do Dropshipping" },
+      { href: "/admin/pedidos-fabricantes", label: "Pedidos para Fabricantes" },
+    ],
+  },
 ];
 
 function isPathMatch(pathname: string, href: string): boolean {
@@ -85,6 +97,7 @@ export function AppShell({
     analitico: true,
     gerenciamento: true,
     configuracoes: true,
+    admin: true,
   });
 
   async function handleLogout() {
@@ -104,9 +117,13 @@ export function AppShell({
   }
 
   function renderNavLinks(onNavigate?: () => void) {
+    const visibleEntries = NAV_ENTRIES.filter(
+      (entry) => !entry.adminOnly || user.role === "ADMIN"
+    );
+
     return (
       <nav aria-label="Menu principal" className="space-y-1">
-        {NAV_ENTRIES.map((entry) => {
+        {visibleEntries.map((entry) => {
           const hasChildren = Boolean(entry.children?.length);
           const childActive =
             entry.children?.some((child) => isPathMatch(pathname, child.href)) ??

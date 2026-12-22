@@ -7,7 +7,7 @@ import type { BrandPixSeedEntry } from "./pix";
 
 export type SalesOrderOrigin = "MARKETPLACE" | "MANUAL";
 export type SalesOrderStatus = "PENDING" | "PAID" | "CANCELED" | "REFUNDED";
-export type SupplierOrderStatus = "CREATED" | "SENT" | "CANCELED";
+export type SupplierOrderStatus = "CREATED" | "PAID" | "SENT" | "CANCELED";
 export type MarginHealthBadge = "GREEN" | "YELLOW" | "RED";
 export type AbcCurveClass = "A" | "B" | "C" | "Z";
 
