@@ -43,21 +43,27 @@ function buildCopyableSupplierSummary(params: {
   title: string;
   variantSku: string;
   quantity: number;
-  recipient: SupplierRecipientSummary;
+  recipient: SupplierRecipientSummary | null;
 }): string {
-  const { recipient } = params;
-  const complementPart = recipient.complement
-    ? `, ${recipient.complement}`
-    : "";
-  return [
+  const lines = [
     `Pedido: ${params.orderExternalId}`,
     `Fornecedor: ${params.supplierName}${params.brand ? ` (${params.brand})` : ""}`,
     `Produto: ${params.title}`,
     `SKU: ${params.variantSku} | Qtd: ${params.quantity}`,
-    `Destinatário: ${recipient.recipientName}`,
-    `Endereço: ${recipient.street}, ${recipient.number}${complementPart} - ${recipient.neighborhood}`,
-    `Cidade/UF: ${recipient.city}/${recipient.state} | CEP: ${recipient.zipCode}`,
-  ].join("\n");
+  ];
+  if (params.recipient && params.recipient.recipientName) {
+    const complementPart = params.recipient.complement
+      ? `, ${params.recipient.complement}`
+      : "";
+    lines.push(
+      `Destinatário: ${params.recipient.recipientName}`,
+      `Endereço: ${params.recipient.street}, ${params.recipient.number}${complementPart} - ${params.recipient.neighborhood}`,
+      `Cidade/UF: ${params.recipient.city}/${params.recipient.state} | CEP: ${params.recipient.zipCode}`
+    );
+  } else {
+    lines.push("Destinatário: Conforme etiqueta de despacho");
+  }
+  return lines.join("\n");
 }
 
 function toPublicSupplierOrderDto(
@@ -326,7 +332,7 @@ export class SupplierOrderService {
       shippingLabelUrl: parsed.shippingLabelUrl ?? null,
       paymentReceiptUrls: parsed.paymentReceiptUrls,
       sendViaWhatsapp: parsed.sendViaWhatsapp,
-      recipientSummary: parsed.recipientSummary,
+      recipientSummary: parsed.recipientSummary ?? null,
       copyableSummary,
     });
 

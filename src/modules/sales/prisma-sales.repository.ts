@@ -28,14 +28,16 @@ import type {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function parseRecipientSummary(raw: Prisma.JsonValue): SupplierRecipientSummary {
-  const obj =
-    raw && typeof raw === "object" && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : {};
+function parseRecipientSummary(
+  raw: Prisma.JsonValue
+): SupplierRecipientSummary | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.recipientName !== "string" || !obj.recipientName) {
+    return null;
+  }
   return {
-    recipientName:
-      typeof obj.recipientName === "string" ? obj.recipientName : "",
+    recipientName: obj.recipientName,
     zipCode: typeof obj.zipCode === "string" ? obj.zipCode : "",
     street: typeof obj.street === "string" ? obj.street : "",
     number: typeof obj.number === "string" ? obj.number : "",
@@ -988,7 +990,7 @@ export class PrismaSalesRepository implements SalesRepository {
     shippingLabelUrl: string | null;
     paymentReceiptUrls: string[];
     sendViaWhatsapp: boolean;
-    recipientSummary: SupplierRecipientSummary;
+    recipientSummary: SupplierRecipientSummary | null;
     copyableSummary: string;
   }): Promise<SupplierOrderRecord> {
     const created = await this.prisma.supplierOrder.create({
@@ -1011,8 +1013,8 @@ export class PrismaSalesRepository implements SalesRepository {
         shippingLabelUrl: params.shippingLabelUrl,
         paymentReceiptUrls: params.paymentReceiptUrls,
         sendViaWhatsapp: params.sendViaWhatsapp,
-        recipientSummary:
-          params.recipientSummary as unknown as Prisma.InputJsonValue,
+        recipientSummary: (params.recipientSummary ??
+          {}) as unknown as Prisma.InputJsonValue,
         copyableSummary: params.copyableSummary,
         status: "CREATED",
       },

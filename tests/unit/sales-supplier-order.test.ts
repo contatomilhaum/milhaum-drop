@@ -245,7 +245,6 @@ describe("SupplierOrderService — Despacho de Dropshipping, PIX por Marca e Doc
         sendViaWhatsapp: false,
         paymentReceiptUrls: ["/uploads/supplier-orders/user-active/comp.pdf"],
         shippingLabelUrl: null,
-        recipientSummary: VALID_RECIPIENT,
       },
       "192.168.0.1"
     );
@@ -256,7 +255,8 @@ describe("SupplierOrderService — Despacho de Dropshipping, PIX por Marca e Doc
       "/uploads/supplier-orders/user-active/comp.pdf",
     ]);
     expect(created.shippingLabelUrl).toBeNull();
-    expect(created.copyableSummary).toContain("Arthur Silva");
+    expect(created.recipientSummary).toBeNull();
+    expect(created.copyableSummary).toContain("Conforme etiqueta de despacho");
     expect(hook.onSupplierOrderCreated).toHaveBeenCalledTimes(1);
 
     // Envia etiqueta de despacho posteriormente

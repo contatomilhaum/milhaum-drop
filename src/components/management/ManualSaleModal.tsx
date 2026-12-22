@@ -3,11 +3,19 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { PublicCatalogListingDto } from "@/modules/management/types";
+import type {
+  PublicSalesOrderDto,
+  PublicSalesOrderItemDto,
+} from "@/modules/sales/types";
 
 interface ManualSaleModalProps {
   listing: PublicCatalogListingDto;
   onClose: () => void;
   onSuccess: (message: string) => void;
+  onCreateSupplierOrder?: (
+    orderId: string,
+    item: PublicSalesOrderItemDto
+  ) => void;
 }
 
 function formatBrl(value: number): string {
@@ -21,6 +29,7 @@ export function ManualSaleModal({
   listing,
   onClose,
   onSuccess,
+  onCreateSupplierOrder,
 }: ManualSaleModalProps) {
   const isMultiVariant = !listing.isKit && listing.linkedProducts.length > 1;
 
@@ -44,6 +53,11 @@ export function ManualSaleModal({
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [createdDropshippingOrder, setCreatedDropshippingOrder] = useState<{
+    order: PublicSalesOrderDto;
+    dropshippingItems: PublicSalesOrderItemDto[];
+    successMessage: string;
+  } | null>(null);
 
   const estimatedCostTotal = useMemo(() => {
     if (isMultiVariant) {
@@ -59,7 +73,8 @@ export function ManualSaleModal({
     }
 
     const base = listing.linkedProducts.reduce(
-      (acc, lp) => acc + (lp.costPrice + lp.extraCost) * Math.max(1, lp.quantity),
+      (acc, lp) =>
+        acc + (lp.costPrice + lp.extraCost) * Math.max(1, lp.quantity),
       0
     );
     return Math.round(base * Math.max(1, singleOrKitQuantity) * 100) / 100;
@@ -133,14 +148,144 @@ export function ManualSaleModal({
         return;
       }
 
-      onSuccess(
-        `Venda manual registrada para "${listing.title}" (${formatBrl(parsedAmount)}). Consulte em Vendas.`
+      const createdOrder = body.order as PublicSalesOrderDto;
+      const successMessage = `Venda manual registrada para "${listing.title}" (${formatBrl(parsedAmount)}). Consulte em Vendas.`;
+      const dropshippingItems = createdOrder.items.filter(
+        (it) => it.sourceType === "DROPSHIPPING" && it.supplierProductId
       );
+
+      if (dropshippingItems.length > 0 && onCreateSupplierOrder) {
+        setCreatedDropshippingOrder({
+          order: createdOrder,
+          dropshippingItems,
+          successMessage,
+        });
+        return;
+      }
+
+      onSuccess(successMessage);
     } catch {
       setErrorMessage("Erro de rede ao registrar a venda manual.");
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (createdDropshippingOrder) {
+    const { order, dropshippingItems, successMessage } =
+      createdDropshippingOrder;
+
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="manual-sale-drop-prompt-title"
+      >
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                Venda registrada
+              </span>
+              <h2
+                id="manual-sale-drop-prompt-title"
+                className="mt-2 text-lg font-semibold text-slate-900"
+              >
+                Deseja também criar o pedido ao Fabricante?
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onSuccess(successMessage)}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              aria-label="Fechar modal"
+            >
+              ✕
+            </button>
+          </div>
+
+          <p className="mt-2 text-xs text-slate-600">
+            Esta venda manual inclui produto(s) do catálogo de{" "}
+            <strong className="text-slate-800">Dropshipping</strong>. Você pode
+            gerar o QR Code PIX e enviar o pedido ao fabricante agora mesmo ou
+            fazer isso depois na tela de Vendas.
+          </p>
+
+          {dropshippingItems.length === 1 ? (
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+              <p className="font-semibold text-slate-900">
+                {dropshippingItems[0].title}
+              </p>
+              <p className="mt-0.5 text-slate-500">
+                SKU: {dropshippingItems[0].externalSku ?? "—"} · Qtd:{" "}
+                {dropshippingItems[0].quantity}
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-2">
+              <p className="text-xs font-semibold text-slate-700">
+                Escolha o item de Dropshipping para criar o pedido:
+              </p>
+              {dropshippingItems.map((dropItem) => (
+                <div
+                  key={dropItem.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-slate-900">
+                      {dropItem.title}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      SKU: {dropItem.externalSku ?? "—"} · Qtd:{" "}
+                      {dropItem.quantity}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onCreateSupplierOrder?.(order.id, dropItem)
+                    }
+                    className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  >
+                    Criar pedido
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+            <Link
+              href="/vendas"
+              className="text-xs font-medium text-slate-600 underline hover:text-slate-900"
+            >
+              Ir para Vendas →
+            </Link>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => onSuccess(successMessage)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Agora não
+              </button>
+              {dropshippingItems.length === 1 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onCreateSupplierOrder?.(order.id, dropshippingItems[0])
+                  }
+                  className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                >
+                  Sim, criar pedido ao fabricante
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

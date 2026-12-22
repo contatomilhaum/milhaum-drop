@@ -20,3 +20,6 @@
 ## Modificadas
 - `RF-10` (`006`): venda manual em anúncios multivariação passa a exigir seleção de variação(ões) e quantidade(s), corrigindo a soma global de custos.
 - `RF-09` (`006`): despacho ao fabricante passa a gerar QR Code PIX por marca e aceitar comprovantes/etiqueta ou envio via WhatsApp.
+
+| `src/components/sales/SupplierOrderModal.tsx` & `src/modules/sales/{types,supplier-order.service,prisma-sales.repository}.ts` | `sales` | `regra-alterada` | MEDIUM | Remove formulário de entrega ao destinatário (`recipientSummary` opcional, pois dados vêm na etiqueta de despacho). |
+| `src/components/management/{ManualSaleModal,ListingsManagementClient}.tsx` | `management` / `sales` (UI) | `regra-nova` | LOW | Exibe confirmação pós-venda manual para produtos Dropshipping oferecendo abrir diretamente `"Criar pedido ao fabricante"`. |

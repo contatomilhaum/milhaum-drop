@@ -486,7 +486,7 @@ export class InMemorySalesRepository implements SalesRepository {
     shippingLabelUrl: string | null;
     paymentReceiptUrls: string[];
     sendViaWhatsapp: boolean;
-    recipientSummary: SupplierRecipientSummary;
+    recipientSummary: SupplierRecipientSummary | null;
     copyableSummary: string;
   }): Promise<SupplierOrderRecord> {
     const now = new Date();

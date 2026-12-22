@@ -9,6 +9,8 @@ import type {
   PublicCatalogListingDto,
   PublicInternalProductDto,
 } from "@/modules/management/types";
+import type { PublicSalesOrderItemDto } from "@/modules/sales/types";
+import { SupplierOrderModal } from "@/components/sales/SupplierOrderModal";
 import { ListingFormModal } from "./ListingFormModal";
 import { ManualSaleModal } from "./ManualSaleModal";
 
@@ -73,6 +75,10 @@ export function ListingsManagementClient({
     useState<PublicCatalogListingDto | null>(null);
   const [manualSaleTarget, setManualSaleTarget] =
     useState<PublicCatalogListingDto | null>(null);
+  const [supplierOrderTarget, setSupplierOrderTarget] = useState<{
+    orderId: string;
+    item: PublicSalesOrderItemDto;
+  } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const [feedback, setFeedback] = useState<{
@@ -664,6 +670,31 @@ export function ListingsManagementClient({
           onSuccess={(message) => {
             setManualSaleTarget(null);
             setFeedback({ type: "success", text: message });
+          }}
+          onCreateSupplierOrder={(orderId, item) => {
+            setManualSaleTarget(null);
+            setSupplierOrderTarget({ orderId, item });
+          }}
+        />
+      )}
+
+      {supplierOrderTarget && (
+        <SupplierOrderModal
+          orderId={supplierOrderTarget.orderId}
+          item={supplierOrderTarget.item}
+          onClose={() => {
+            setSupplierOrderTarget(null);
+            setFeedback({
+              type: "success",
+              text: "Venda manual registrada. Você pode concluir o pedido ao fabricante depois em Vendas.",
+            });
+          }}
+          onCreated={() => {
+            setSupplierOrderTarget(null);
+            setFeedback({
+              type: "success",
+              text: "Venda manual e pedido ao fabricante registrados com sucesso! Consulte em Vendas.",
+            });
           }}
         />
       )}

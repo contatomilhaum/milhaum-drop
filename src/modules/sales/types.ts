@@ -41,7 +41,7 @@ export interface SupplierOrderRecord {
   shippingLabelUrl: string | null;
   paymentReceiptUrls: string[];
   sendViaWhatsapp: boolean;
-  recipientSummary: SupplierRecipientSummary;
+  recipientSummary: SupplierRecipientSummary | null;
   copyableSummary: string;
   status: SupplierOrderStatus;
   createdAt: Date;
@@ -152,7 +152,7 @@ export interface PublicSupplierOrderDto {
   shippingLabelUrl: string | null;
   paymentReceiptUrls: string[];
   sendViaWhatsapp: boolean;
-  recipientSummary: SupplierRecipientSummary;
+  recipientSummary: SupplierRecipientSummary | null;
   copyableSummary: string;
   status: SupplierOrderStatus;
   createdAt: string;
@@ -529,7 +529,7 @@ export interface SalesRepository {
     shippingLabelUrl: string | null;
     paymentReceiptUrls: string[];
     sendViaWhatsapp: boolean;
-    recipientSummary: SupplierRecipientSummary;
+    recipientSummary: SupplierRecipientSummary | null;
     copyableSummary: string;
   }): Promise<SupplierOrderRecord>;
   updateSupplierOrderDocuments(params: {
@@ -702,36 +702,42 @@ export const supplierOrderCreateSchema = z
       .array(safeSupplierDocUrl)
       .max(5, "Máximo de 5 comprovantes.")
       .default([]),
-    recipientSummary: z.object({
-      recipientName: z
-        .string({ required_error: "Informe o nome do destinatário." })
-        .trim()
-        .min(2, "Informe o nome do destinatário.")
-        .max(120),
-      zipCode: z
-        .string({ required_error: "Informe o CEP." })
-        .trim()
-        .transform((v) => v.replace(/\D/g, ""))
-        .refine((v) => v.length === 8, { message: "CEP deve conter 8 dígitos." }),
-      street: z.string().trim().min(2, "Informe o logradouro.").max(200),
-      number: z.string().trim().min(1, "Informe o número.").max(30),
-      complement: z
-        .string()
-        .trim()
-        .max(100)
-        .optional()
-        .nullable()
-        .transform((v) => (v && v.length > 0 ? v : null)),
-      neighborhood: z.string().trim().min(2, "Informe o bairro.").max(120),
-      city: z.string().trim().min(2, "Informe a cidade.").max(120),
-      state: z
-        .string()
-        .trim()
-        .toUpperCase()
-        .refine((v) => /^[A-Z]{2}$/.test(v), {
-          message: "UF deve ter 2 letras.",
-        }),
-    }),
+    recipientSummary: z
+      .object({
+        recipientName: z
+          .string({ required_error: "Informe o nome do destinatário." })
+          .trim()
+          .min(2, "Informe o nome do destinatário.")
+          .max(120),
+        zipCode: z
+          .string({ required_error: "Informe o CEP." })
+          .trim()
+          .transform((v) => v.replace(/\D/g, ""))
+          .refine((v) => v.length === 8, {
+            message: "CEP deve conter 8 dígitos.",
+          }),
+        street: z.string().trim().min(2, "Informe o logradouro.").max(200),
+        number: z.string().trim().min(1, "Informe o número.").max(30),
+        complement: z
+          .string()
+          .trim()
+          .max(100)
+          .optional()
+          .nullable()
+          .transform((v) => (v && v.length > 0 ? v : null)),
+        neighborhood: z.string().trim().min(2, "Informe o bairro.").max(120),
+        city: z.string().trim().min(2, "Informe a cidade.").max(120),
+        state: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .refine((v) => /^[A-Z]{2}$/.test(v), {
+            message: "UF deve ter 2 letras.",
+          }),
+      })
+      .nullable()
+      .optional()
+      .default(null),
   })
   .superRefine((val, ctx) => {
     if (!val.sendViaWhatsapp && val.paymentReceiptUrls.length === 0) {

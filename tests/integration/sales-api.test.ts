@@ -86,28 +86,20 @@ describe("Integração Vendas: Venda Manual -> Listagem/Custos -> Curva ABC -> D
     expect(abc.totalGrossProfit).toBe(80);
     expect(abc.rows[0].curve).toBe("A");
 
-    // 7. Aciona pedido ao fabricante em /vendas (com envio via WhatsApp liberando sem upload)
+    // 7. Aciona pedido ao fabricante em /vendas (sem formulário de endereço; dados vêm na etiqueta; envio via WhatsApp)
     const supplierOrder = await supplierOrderService.createSupplierOrder(
       userId,
       manualOrder.id,
       manualOrder.items[0].id,
       {
         sendViaWhatsapp: true,
-        recipientSummary: {
-          recipientName: "Maria Oliveira",
-          zipCode: "04538132",
-          street: "Av. Brigadeiro Faria Lima",
-          number: "1500",
-          neighborhood: "Itaim Bibi",
-          city: "São Paulo",
-          state: "SP",
-        },
       },
       null
     );
     expect(supplierOrder.status).toBe("CREATED");
     expect(supplierOrder.sendViaWhatsapp).toBe(true);
-    expect(supplierOrder.copyableSummary).toContain("Maria Oliveira");
+    expect(supplierOrder.recipientSummary).toBeNull();
+    expect(supplierOrder.copyableSummary).toContain("Conforme etiqueta de despacho");
   });
 
   it("serializa erros de domínio corretamente com toErrorResponse", async () => {

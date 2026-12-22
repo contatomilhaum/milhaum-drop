@@ -34,15 +34,6 @@ export function SupplierOrderModal({
   const [pixLoading, setPixLoading] = useState(true);
   const [pixCopied, setPixCopied] = useState(false);
 
-  const [recipientName, setRecipientName] = useState("");
-  const [zipCode, setZipCode] = useState("");
-  const [street, setStreet] = useState("");
-  const [number, setNumber] = useState("");
-  const [complement, setComplement] = useState("");
-  const [neighborhood, setNeighborhood] = useState("");
-  const [city, setCity] = useState("");
-  const [state, setState] = useState("");
-
   const [sendViaWhatsapp, setSendViaWhatsapp] = useState(false);
   const [paymentReceiptUrls, setPaymentReceiptUrls] = useState<string[]>([]);
   const [shippingLabelUrl, setShippingLabelUrl] = useState<string | null>(null);
@@ -101,7 +92,10 @@ export function SupplierOrderModal({
       }
 
       if (target === "receipt") {
-        setPaymentReceiptUrls((prev) => [...prev.slice(0, 4), body.url as string]);
+        setPaymentReceiptUrls((prev) => [
+          ...prev.slice(0, 4),
+          body.url as string,
+        ]);
       } else {
         setShippingLabelUrl(body.url as string);
       }
@@ -147,16 +141,6 @@ export function SupplierOrderModal({
             sendViaWhatsapp,
             paymentReceiptUrls,
             shippingLabelUrl,
-            recipientSummary: {
-              recipientName,
-              zipCode,
-              street,
-              number,
-              complement: complement.trim() || null,
-              neighborhood,
-              city,
-              state,
-            },
           }),
         }
       );
@@ -240,7 +224,8 @@ export function SupplierOrderModal({
                 <>
                   <p className="text-emerald-900">
                     Marca: <strong>{pixPreview.brand ?? "Padrão"}</strong> ·
-                    Chave PIX: <strong className="font-mono">{pixPreview.pixKey}</strong>
+                    Chave PIX:{" "}
+                    <strong className="font-mono">{pixPreview.pixKey}</strong>
                   </p>
                   <p className="text-sm font-bold text-emerald-900">
                     Valor: {formatBrl(pixPreview.pixAmount)}
@@ -263,130 +248,16 @@ export function SupplierOrderModal({
         </section>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4">
-          {/* Endereço do destinatário */}
-          <div className="space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Dados de entrega do destinatário
-            </p>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">
-                Nome do destinatário
-              </label>
-              <input
-                type="text"
-                required
-                value={recipientName}
-                onChange={(e) => setRecipientName(e.target.value)}
-                placeholder="Nome completo do comprador"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  CEP
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={zipCode}
-                  onChange={(e) => setZipCode(e.target.value)}
-                  placeholder="01001000"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  UF
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={2}
-                  value={state}
-                  onChange={(e) => setState(e.target.value.toUpperCase())}
-                  placeholder="SP"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase text-slate-900 outline-none focus:border-slate-900"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700">
-                  Logradouro
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={street}
-                  onChange={(e) => setStreet(e.target.value)}
-                  placeholder="Rua / Avenida"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  Número
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={number}
-                  onChange={(e) => setNumber(e.target.value)}
-                  placeholder="100"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  Complemento
-                </label>
-                <input
-                  type="text"
-                  value={complement}
-                  onChange={(e) => setComplement(e.target.value)}
-                  placeholder="Opcional"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  Bairro
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={neighborhood}
-                  onChange={(e) => setNeighborhood(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  Cidade
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-                />
-              </div>
-            </div>
-          </div>
-
           {/* Documentos: Comprovante de pagamento + Etiqueta de despacho + WhatsApp */}
           <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-1">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-700">
                 Etiqueta de despacho e Comprovante de pagamento (PDF, PNG, JPG
                 ou WebP)
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Os dados de entrega do destinatário são obtidos diretamente pela
+                etiqueta de despacho anexada.
               </p>
             </div>
 

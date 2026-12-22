@@ -78,3 +78,12 @@ Nenhuma lacuna em aberto.
 | Data | Alteração | Autor |
 |---|---|---|
 | 2026-12-16 | Versão consolidada após feedback de teste e esclarecimentos (`007`) | reversa |
+
+
+## Emendas
+
+### E001, 2026-12-22
+
+O que muda: Remove o formulário `"DADOS DE ENTREGA AO DESTINATÁRIO"` da criação do pedido ao fabricante (já que os dados do destinatário vêm na etiqueta de despacho) e, ao finalizar `"Efetuar venda manual"` de anúncio contendo produto de Dropshipping, exibe pergunta imediata na tela oferecendo abrir `"Criar pedido ao fabricante"`.
+Motivo: Feedback de teste do usuário solicitando remoção dos campos redundantes de endereço e atalho direto pós-venda manual para produtos Dropshipping.
+Arquivos previstos: `src/modules/sales/types.ts`, `src/modules/sales/supplier-order.service.ts`, `src/modules/sales/prisma-sales.repository.ts`, `src/components/sales/SupplierOrderModal.tsx`, `src/components/management/ManualSaleModal.tsx`, `src/components/management/ListingsManagementClient.tsx`

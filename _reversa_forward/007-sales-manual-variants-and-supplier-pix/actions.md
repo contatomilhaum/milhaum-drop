@@ -52,3 +52,10 @@
 | Data | Alteração | Autor |
 |------|-----------|-------|
 | 2026-12-16 | Execução consolidada (`007`) | reversa |
+
+
+## Emendas
+
+| ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
+|----|-----------|--------------|-------------|--------------|-------------|--------|
+| E001 | Remover formulário de endereço do destinatário em `SupplierOrderModal` / `SupplierOrderService` e perguntar após venda manual de Dropshipping se deseja criar o pedido ao fabricante | - | - | `src/components/sales/SupplierOrderModal.tsx` | 🟢 | [X] |

@@ -29,3 +29,9 @@ Foram entregues as evoluções da fase `007` sobre o módulo **Vendas** e **Gere
 - `_reversa_forward/007-sales-manual-variants-and-supplier-pix/legacy-impact.md`
 - `_reversa_forward/007-sales-manual-variants-and-supplier-pix/regression-watch.md`
 - `_reversa_forward/007-sales-manual-variants-and-supplier-pix/requirements.md`
+
+
+## Atualização 2026-12-22 (Emenda E001)
+
+- Removido o formulário `"DADOS DE ENTREGA AO DESTINATÁRIO"` de `SupplierOrderModal.tsx` e tornado `recipientSummary` opcional em `supplierOrderCreateSchema` / `SupplierOrderService`, pois os dados do destinatário são repassados via etiqueta de despacho.
+- Adicionada confirmação imediata em `ManualSaleModal.tsx` e `ListingsManagementClient.tsx` ao finalizar `"Efetuar venda manual"` de anúncios com produto `DROPSHIPPING`, perguntando se o usuário deseja também criar o pedido ao Fabricante na sequência.
